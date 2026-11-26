@@ -225,7 +225,7 @@ public class ScanManager {
 		try {
 			ScanEngine engine = engineOf(scanner);
 			if (engine != null) {
-				TelemetryService.logScanFailureEvent(engine, failure.getMessage(), filePath);
+				TelemetryService.logScanFailureEvent(engine, failure, filePath);
 			}
 		} catch (Exception e) {
 			CxLogger.warning(LOG_TAG + " Scan telemetry failed: " + e.getMessage());

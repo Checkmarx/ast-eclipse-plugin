@@ -16,7 +16,6 @@ import com.checkmarx.eclipse.common.runner.Authenticator;
 import com.checkmarx.eclipse.common.utils.CxLogger;
 import com.checkmarx.eclipse.common.utils.PluginConstants;
 import com.checkmarx.eclipse.common.wrapper.CxWrapperFactory;
-import com.checkmarx.eclipse.devassist.backend.Constants;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
 import com.checkmarx.eclipse.devassist.model.ScanIssue;
 
@@ -422,11 +421,56 @@ public final class TelemetryService {
     }
 
     /**
+     * Logs a failed scan for an engine. A blank exception message is replaced by the
+     * exception class name, like the JetBrains plugin.
+     */
+    public static void logScanFailureEvent(ScanEngine scanEngine, Throwable error, String filePath) {
+        try {
+            if (isCancellation(error)) {
+                // A scan cancelled because the user kept typing is not a failure
+                return;
+            }
+            logScanFailureEvent(scanEngine, scanFailureReason(error), filePath);
+        } catch (Exception e) {
+            CxLogger.warning(format("Telemetry: Could not report scan failure - %s", e.getMessage()));
+        }
+    }
+
+    /** Reason reported for a failed scan: the exception message, or its class name when blank. */
+    public static String scanFailureReason(Throwable error) {
+        if (error == null) {
+            return "unknown";
+        }
+        String message = error.getMessage();
+        return message == null || message.trim().isEmpty() ? error.getClass().getSimpleName() : message;
+    }
+
+    /**
+     * True when the failure is only a cancelled / interrupted scan (the realtime scan is
+     * cancelled whenever the file changes again), which must not be reported as a failure.
+     */
+    public static boolean isCancellation(Throwable error) {
+        int depth = 0;
+        for (Throwable t = error; t != null && depth < 10; t = t.getCause(), depth++) {
+            if (t instanceof InterruptedException || t instanceof java.io.InterruptedIOException
+                    || t instanceof java.nio.channels.ClosedByInterruptException
+                    || "OperationCanceledException".equals(t.getClass().getSimpleName())) {
+                return true;
+            }
+        }
+        return Thread.currentThread().isInterrupted();
+    }
+
+    /**
      * Logs a failed scan for an engine.
      */
     public static void logScanFailureEvent(ScanEngine scanEngine, String failureReason, String filePath) {
-        send(buildScanFailureEvent(mapScanEngineToTelemetryEngine(scanEngine), failureReason,
-                GitRemoteResolver.resolve(filePath)));
+        try {
+            send(buildScanFailureEvent(mapScanEngineToTelemetryEngine(scanEngine), failureReason,
+                    GitRemoteResolver.resolve(filePath)));
+        } catch (Exception e) {
+            CxLogger.warning(format("Telemetry: Could not report scan failure - %s", e.getMessage()));
+        }
     }
 
     /**
@@ -469,7 +513,7 @@ public final class TelemetryService {
         }
 
         String engine = mapScanEngineToTelemetryEngine(scanIssue.getScanEngine());
-        String severity = normalizeSeverity(scanIssue.getSeverity());
+        String severity = analyticsSeverity(scanIssue.getSeverity());
 
         send(buildClickEvent(EVENT_TYPE_CLICK, actionSubType, engine, severity, vulnerabilityIdOf(scanIssue),
                 STATUS_SUCCESS, "", GitRemoteResolver.resolve(scanIssue.getFilePath())));
@@ -496,7 +540,7 @@ public final class TelemetryService {
             return;
         }
         send(buildClickEvent(EVENT_TYPE_CLICK, SUB_TYPE_FIX_WITH_AI_CHAT,
-                mapScanEngineToTelemetryEngine(scanIssue.getScanEngine()), normalizeSeverity(scanIssue.getSeverity()),
+                mapScanEngineToTelemetryEngine(scanIssue.getScanEngine()), analyticsSeverity(scanIssue.getSeverity()),
                 vulnerabilityIdOf(scanIssue), STATUS_FAILURE, failureStatusResult("Remediation failed", failureReason),
                 GitRemoteResolver.resolve(scanIssue.getFilePath())));
     }
@@ -554,27 +598,13 @@ public final class TelemetryService {
     }
 
     /**
-     * Normalizes severity strings to match the existing Constants format.
+     * Severity label sent in click/remediation events, the same one scan events use and the
+     * JetBrains plugin sends: Critical, High, Medium, Low or Info (Malicious counts as
+     * Critical, anything unrecognised as Info, "OK" - no vulnerability - as empty).
      */
-    private static String normalizeSeverity(String severity) {
-        if (Objects.isNull(severity) || severity.trim().isEmpty()) {
-            return Constants.UNKNOWN;
-        }
-
-        switch (severity.toLowerCase().trim()) {
-            case "critical":
-                return Constants.CRITICAL_SEVERITY;
-            case "high":
-                return Constants.HIGH_SEVERITY;
-            case "medium":
-                return Constants.MEDIUM_SEVERITY;
-            case "low":
-                return Constants.LOW_SEVERITY;
-            case "malicious":
-                return Constants.MALICIOUS_SEVERITY;
-            default:
-                return Constants.UNKNOWN;
-        }
+    public static String analyticsSeverity(String severity) {
+        int index = severityIndex(severity);
+        return index < 0 ? "" : SEVERITY_LABELS[index];
     }
 
     /**

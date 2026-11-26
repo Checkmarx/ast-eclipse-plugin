@@ -30,6 +30,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
 
@@ -155,6 +156,7 @@ public class IacScannerService extends BaseScannerService<IacRealtimeResults> {
 					} catch (Exception e) {
 						// TODO Auto-generated catch block
 						CxLogger.warning(String.format("%s Exception occurred while IAC scan for file %s: %s", LOG_TAG, filePath, e.getMessage()));
+						TelemetryService.logScanFailureEvent(ScanEngine.IAC, e, filePath);
 					}
 
                     if (scanResults == null) {

@@ -30,6 +30,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.PackageManager;
 
@@ -139,6 +140,7 @@ public class OssScannerService extends BaseScannerService<OssRealtimeResults> {
 
 			} catch (Exception e) {
 				CxLogger.error(LOG_TAG + " Scan failed for file " + filePath + ": " + e.getMessage(), e);
+				TelemetryService.logScanFailureEvent(ScanEngine.OSS, e, filePath);
 				return null;
 			} finally {
 				CxLogger.info(LOG_TAG + " Deleting temporary OSS folder");

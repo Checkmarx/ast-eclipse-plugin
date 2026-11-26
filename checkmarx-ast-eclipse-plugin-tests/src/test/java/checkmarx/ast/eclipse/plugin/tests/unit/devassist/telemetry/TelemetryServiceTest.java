@@ -3,6 +3,7 @@ package checkmarx.ast.eclipse.plugin.tests.unit.devassist.telemetry;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -152,6 +153,34 @@ class TelemetryServiceTest {
         assertFalse(event.getEventAttributes().containsKey("remediationMode"));
         assertFalse(event.getEventAttributes().containsKey("vulnerabilityId"));
         assertNull(event.getApiVersion());
+    }
+
+    @Test
+    void clickSeverityUsesAnalyticsLabels() {
+        assertEquals("Critical", TelemetryService.analyticsSeverity("critical"));
+        assertEquals("Critical", TelemetryService.analyticsSeverity("Malicious"));
+        assertEquals("High", TelemetryService.analyticsSeverity(" HIGH "));
+        assertEquals("Medium", TelemetryService.analyticsSeverity("Medium"));
+        assertEquals("Low", TelemetryService.analyticsSeverity("Low"));
+        assertEquals("Info", TelemetryService.analyticsSeverity("Unknown"));
+        assertEquals("Info", TelemetryService.analyticsSeverity(null));
+        assertEquals("", TelemetryService.analyticsSeverity("OK"));
+    }
+
+    @Test
+    void scanFailureReasonFallsBackToClassName() {
+        assertEquals("docker not running", TelemetryService.scanFailureReason(new RuntimeException("docker not running")));
+        assertEquals("IllegalStateException", TelemetryService.scanFailureReason(new IllegalStateException()));
+        assertEquals("IllegalStateException", TelemetryService.scanFailureReason(new IllegalStateException("  ")));
+        assertEquals("unknown", TelemetryService.scanFailureReason(null));
+    }
+
+    @Test
+    void cancelledScansAreNotFailures() {
+        assertTrue(TelemetryService.isCancellation(new InterruptedException()));
+        assertTrue(TelemetryService.isCancellation(new RuntimeException("wrapped", new java.io.InterruptedIOException())));
+        assertFalse(TelemetryService.isCancellation(new RuntimeException("container engine not running")));
+        assertFalse(TelemetryService.isCancellation(null));
     }
 
     @Test

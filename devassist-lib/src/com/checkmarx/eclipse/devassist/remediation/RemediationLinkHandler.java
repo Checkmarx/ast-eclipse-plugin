@@ -137,13 +137,8 @@ public class RemediationLinkHandler {
     private boolean handleActions(@NonNull String action, @NonNull ScanIssue scanIssue, @NonNull String actionId) {
         switch (action) {
             case FIX:
-                try {
-                    remediationManager.fixWithCxOneAssist(scanIssue, actionId);
-                } catch (RuntimeException e) {
-                    TelemetryService.logFixWithCxOneAssistFailure(scanIssue, e.getMessage());
-                    throw e;
-                }
-                TelemetryService.logFixWithCxOneAssistAction(scanIssue);
+                // Fix telemetry is reported by RemediationManager once the outcome is known
+                remediationManager.fixWithCxOneAssist(scanIssue, actionId);
                 break;
             case VIEW_DETAILS:
                 remediationManager.viewDetails(scanIssue, actionId);
