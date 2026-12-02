@@ -45,6 +45,8 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
     private Button containersCheckbox;
     private Button iacCheckbox;
     private Combo containersToolCombo;
+    private Combo severityThresholdCombo;
+    private Label severityThresholdHint;
     private Label mcpStatusLabel;
     private boolean loggedIn;
 
@@ -138,6 +140,28 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         containersToolCombo = new Combo(containerToolComp, SWT.READ_ONLY);
         containersToolCombo.setItems(PluginConstants.CONTAINERS_TOOLS);
         containersToolCombo.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
+
+        // --- Severity Threshold Section (directly below the Containers Management Tool) ---
+        createSectionHeader(mainPanel, PluginConstants.DEVASSIST_PLUGIN_REALTIME_SCANNERS_SEVERITY_THRESHOLD_TITLE);
+        Composite severityThresholdComp = createIndentComposite(mainPanel);
+        Label severityThresholdDesc = new Label(severityThresholdComp, SWT.WRAP);
+        severityThresholdDesc.setText(PluginConstants.SEVERITY_THRESHOLD_DESCRIPTION);
+        severityThresholdDesc.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+
+        severityThresholdCombo = new Combo(severityThresholdComp, SWT.READ_ONLY);
+        for (SeverityThreshold level : SeverityThreshold.values()) {
+            severityThresholdCombo.add(level.getLabel());
+        }
+        severityThresholdCombo.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
+
+        severityThresholdHint = new Label(severityThresholdComp, SWT.WRAP);
+        severityThresholdHint.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+        severityThresholdCombo.addSelectionListener(new SelectionAdapter() {
+            @Override
+            public void widgetSelected(SelectionEvent e) {
+                updateSeverityThresholdHint();
+            }
+        });
 
         // --- Checkmarx MCP Section ---
         // A horizontal rule marks this as a distinct settings group, separate from the
@@ -317,6 +341,29 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         } else if (containersToolCombo.getItemCount() > 0) {
             containersToolCombo.select(0);
         }
+
+        selectSeverityThreshold(Preferences.getSeverityThreshold());
+    }
+
+    /** Selects the given level in the Severity Threshold drop-down and refreshes the hint text. */
+    private void selectSeverityThreshold(SeverityThreshold threshold) {
+        if (severityThresholdCombo == null || severityThresholdCombo.isDisposed()) {
+            return;
+        }
+        severityThresholdCombo.select(threshold.ordinal());
+        updateSeverityThresholdHint();
+    }
+
+    /** Shows which severities the currently selected threshold reports. */
+    private void updateSeverityThresholdHint() {
+        if (severityThresholdHint == null || severityThresholdHint.isDisposed()
+                || severityThresholdCombo == null || severityThresholdCombo.isDisposed()) {
+            return;
+        }
+        SeverityThreshold selected = SeverityThreshold.fromLabel(severityThresholdCombo.getText());
+        severityThresholdHint.setText(String.format(PluginConstants.SEVERITY_THRESHOLD_HINT_FORMAT,
+                selected.getLabel(), String.join(" & ", selected.getIncludedLabels())));
+        severityThresholdHint.getParent().layout();
     }
 
     @Override
@@ -334,6 +381,7 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         secretsCheckbox.setSelection(store.getDefaultBoolean(PREF_SECRETS_ENABLED));
         containersCheckbox.setSelection(store.getDefaultBoolean(PREF_CONTAINERS_ENABLED));
         iacCheckbox.setSelection(store.getDefaultBoolean(PREF_IAC_ENABLED));
+        selectSeverityThreshold(SeverityThreshold.DEFAULT);
         super.performDefaults();
     }
 
@@ -431,6 +479,17 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
             }
         }
 
+        // Severity threshold: fall back to the stored value when the control was never created
+        // or is already disposed (same defensive handling as the controls above).
+        SeverityThreshold severityThreshold = Preferences.getSeverityThreshold();
+        if (severityThresholdCombo != null && !severityThresholdCombo.isDisposed()) {
+            try {
+                severityThreshold = SeverityThreshold.fromLabel(severityThresholdCombo.getText());
+            } catch (Exception ex) {
+                CxLogger.warning("[PREFS-PAGE] Failed to read severityThresholdCombo text, using stored value: " + ex.getMessage());
+            }
+        }
+
         // Step 1: Save current UI state to preference store
         store.setValue(PREF_ASCA_ENABLED, ascaSelected);
         store.setValue(PREF_OSS_ENABLED, ossSelected);
@@ -440,10 +499,12 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         if (containersTool != null) {
             store.setValue(PREF_CONTAINERS_TOOL, containersTool);
         }
+        store.setValue(Preferences.PREF_SEVERITY_THRESHOLD, severityThreshold.getCliValue());
 
         // Diagnostic: Verify what was saved
         CxLogger.info("[PREFS-PAGE] Saved to preference store: ASCA=" + ascaSelected + ", OSS=" + ossSelected +
-                ", SECRETS=" + secretsSelected + ", CONTAINERS=" + containersSelected + ", IAC=" + iacSelected);
+                ", SECRETS=" + secretsSelected + ", CONTAINERS=" + containersSelected + ", IAC=" + iacSelected +
+                ", SEVERITY_THRESHOLD=" + severityThreshold.getCliValue());
 
         // Step 2: Save as user preferences (mirrors JetBrains apply() method)
         // This preserves user's choices if features toggle on/off later

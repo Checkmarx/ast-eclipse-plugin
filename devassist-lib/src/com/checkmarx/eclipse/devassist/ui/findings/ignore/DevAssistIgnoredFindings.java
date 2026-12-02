@@ -504,6 +504,10 @@ public class DevAssistIgnoredFindings extends ViewPart {
 			entries = ignoreFileManager.getIgnoreData().entrySet().stream()
 					.filter(e -> activeFileCount(e.getValue()) > 0)
 					.filter(e -> e.getValue().getSeverity() == null || filterState.hasFilter(e.getValue().getSeverity()))
+					// Severity threshold: UI-only. Entries below it are hidden but stay in the ignore file,
+					// so they reappear when the threshold is lowered. Malicious entries and entries with a
+					// missing/unknown severity are always shown.
+					.filter(e -> Preferences.getSeverityThreshold().includes(e.getValue().getSeverity()))
 					.collect(Collectors.toList());
 		}
 

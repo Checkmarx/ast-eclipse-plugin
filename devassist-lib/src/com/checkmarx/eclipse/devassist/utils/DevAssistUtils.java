@@ -484,4 +484,18 @@ public class DevAssistUtils {
 			return "docker"; // default to docker if preference retrieval fails
 		}
     }
+
+	/**
+	 * Returns the Dev Assist severity threshold as the lower-case value the CLI expects for
+	 * {@code --severity-threshold} (critical, high, medium, low, info). Defaults to "high"
+	 * when the setting is missing or invalid.
+	 */
+	public static String getSeverityThreshold() {
+		try {
+			return Preferences.getSeverityThreshold().getCliValue();
+		} catch (Exception e) {
+			CxLogger.error(LOG_TAG + " Error retrieving severity threshold preference: " + e.getMessage(), e);
+			return com.checkmarx.eclipse.common.preferences.SeverityThreshold.DEFAULT.getCliValue();
+		}
+	}
 }
