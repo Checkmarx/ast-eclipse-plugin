@@ -9,6 +9,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.eclipse.core.runtime.Platform;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.ui.PlatformUI;
 
 import com.checkmarx.ast.telemetry.TelemetryEvent;
 import com.checkmarx.eclipse.common.preferences.Preferences;
@@ -231,13 +233,24 @@ public final class TelemetryService {
                 .build();
     }
 
+    private static final AtomicBoolean INSTALLATION_ENSURED = new AtomicBoolean(false);
+    private static volatile boolean installEventSent = false;
+
     /**
      * Makes sure this Eclipse has an installation id ({@code eclipse-<uuid>}). A brand new
-     * install (no id, never logged in, no API key) also gets a pending install event, sent
-     * after the first successful login. An upgrade of an existing install gets an id only,
-     * and no install event, like the VS Code plugin.
+     * install (no id, never logged in, no API key) also gets a pending install event, which is
+     * saved to disk right away and sent after the first successful login - so closing the IDE
+     * or shutting the computer down before logging in does not lose it. An upgrade of an
+     * existing install gets an id only, and no install event, like the VS Code plugin.
+     * <p>
+     * Must run before the user can log in (called when the bundle activates and at startup).
+     * The preference writes are always done on the UI thread, because preference change
+     * listeners touch SWT widgets.
      */
-    public static synchronized void ensureInstallation() {
+    public static void ensureInstallation() {
+        if (!INSTALLATION_ENSURED.compareAndSet(false, true)) {
+            return;
+        }
         try {
             String id = Preferences.STORE.getString(PREF_INSTALLATION_ID);
             if (id != null && !id.trim().isEmpty()) {
@@ -245,14 +258,17 @@ public final class TelemetryService {
             }
             String apiKey = Preferences.getApiKey();
             boolean freshInstall = !Preferences.isAuthenticated() && (apiKey == null || apiKey.trim().isEmpty());
-            Preferences.STORE.setValue(PREF_INSTALLATION_ID, "eclipse-" + UUID.randomUUID());
-            if (freshInstall) {
-                Preferences.STORE.setValue(PREF_PENDING_INSTALL_TIMESTAMP, Instant.now().toString());
-            }
-            if (Preferences.STORE.needsSaving()) {
-                Preferences.STORE.save();
-            }
+            String newId = "eclipse-" + UUID.randomUUID();
+            String timestamp = Instant.now().toString();
+            runOnUiThread(() -> {
+                Preferences.STORE.setValue(PREF_INSTALLATION_ID, newId);
+                if (freshInstall) {
+                    Preferences.STORE.setValue(PREF_PENDING_INSTALL_TIMESTAMP, timestamp);
+                }
+                savePreferences();
+            });
         } catch (Exception e) {
+            INSTALLATION_ENSURED.set(false);
             CxLogger.warning(format("Telemetry: Could not create installation id - %s", e.getMessage()));
         }
     }
@@ -260,24 +276,49 @@ public final class TelemetryService {
     /**
      * Sends the pending install event, if there is one. Runs on the sender thread right
      * after a successful login (the CLI needs the session id created by it). The pending
-     * marker is cleared only when the CLI call succeeded, so a failure is retried at the
-     * next successful login.
+     * marker is cleared (on the UI thread, and saved) only when the CLI call succeeded, so a
+     * failure - or no network - is retried at the next successful login, also after a restart.
      */
     private static synchronized void flushPendingInstallEvent() {
         try {
+            if (installEventSent) {
+                return;
+            }
             String timestamp = Preferences.STORE.getString(PREF_PENDING_INSTALL_TIMESTAMP);
             String id = Preferences.STORE.getString(PREF_INSTALLATION_ID);
             if (timestamp == null || timestamp.trim().isEmpty() || id == null || id.trim().isEmpty()) {
                 return;
             }
             CxWrapperFactory.build().telemetryAIEvent(buildInstallEvent(id, timestamp));
-            Preferences.STORE.setValue(PREF_PENDING_INSTALL_TIMESTAMP, "");
+            installEventSent = true;
+            runOnUiThread(() -> {
+                Preferences.STORE.setValue(PREF_PENDING_INSTALL_TIMESTAMP, "");
+                savePreferences();
+            });
+        } catch (Exception e) {
+            CxLogger.warning(format("Telemetry: Install event not sent, will retry after the next login - %s",
+                    e.getMessage()));
+        }
+    }
+
+    private static void savePreferences() {
+        try {
             if (Preferences.STORE.needsSaving()) {
                 Preferences.STORE.save();
             }
         } catch (Exception e) {
-            CxLogger.warning(format("Telemetry: Install event not sent, will retry after the next login - %s",
-                    e.getMessage()));
+            CxLogger.warning(format("Telemetry: Could not save preferences - %s", e.getMessage()));
+        }
+    }
+
+    /** Runs the task on the SWT UI thread (now if already there, otherwise asynchronously). */
+    private static void runOnUiThread(Runnable task) {
+        Display display = PlatformUI.isWorkbenchRunning() ? PlatformUI.getWorkbench().getDisplay()
+                : Display.getDefault();
+        if (display == null || display.isDisposed() || display.getThread() == Thread.currentThread()) {
+            task.run();
+        } else {
+            display.asyncExec(task);
         }
     }
 
