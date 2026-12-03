@@ -125,6 +125,33 @@ public final class SeverityThresholdRescanner {
 		return result;
 	}
 
+	/** OS paths of the files currently open in an editor. */
+	static Set<String> collectOpenEditorPaths() {
+		Set<String> paths = new LinkedHashSet<>();
+		try {
+			if (!PlatformUI.isWorkbenchRunning()) {
+				return paths;
+			}
+			for (org.eclipse.ui.IWorkbenchWindow window : PlatformUI.getWorkbench().getWorkbenchWindows()) {
+				for (org.eclipse.ui.IWorkbenchPage page : window.getPages()) {
+					for (org.eclipse.ui.IEditorReference ref : page.getEditorReferences()) {
+						try {
+							IFile file = ref.getEditorInput().getAdapter(IFile.class);
+							if (file != null && file.getLocation() != null) {
+								paths.add(file.getLocation().toOSString());
+							}
+						} catch (Exception e) {
+							// editor input not available: treat as not open
+						}
+					}
+				}
+			}
+		} catch (Exception e) {
+			CxLogger.warning(LOG_TAG + " Could not read open editors: " + e.getMessage());
+		}
+		return paths;
+	}
+
 	private static void finishWithWorkspaceScan() {
 		try {
 			IWorkspaceScanService scanService = Preferences.getWorkspaceScanService();
@@ -195,6 +222,7 @@ public final class SeverityThresholdRescanner {
 			// Same reconcile with disk that RealTimeScanJob does before scanning.
 			IgnoreFileManager.getInstance(project).refreshFromDisk();
 			ScanManager scanManager = new ScanManager(registry, stateHolder);
+			Set<String> openEditorPaths = collectOpenEditorPaths();
 
 			for (String path : paths) {
 				if (monitor.isCanceled()) {
@@ -204,6 +232,10 @@ public final class SeverityThresholdRescanner {
 						.findFilesForLocation(Path.fromOSString(path));
 				if (files == null || files.length == 0 || !files[0].exists()) {
 					continue; // file was deleted or is outside the workspace
+				}
+				// Files open in an editor are rescanned from the live buffer by the workspace scan that follows.
+				if (openEditorPaths.contains(path)) {
+					continue;
 				}
 				try {
 					ScanOutcome outcome = scanManager.scanFileWithOutcome(path, monitor);

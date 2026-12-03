@@ -238,18 +238,18 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 	/**
 	 * The scan above only reports findings at or above the severity threshold, but the ignore-entry
 	 * reconciliation (line numbers, and removal of entries whose finding is gone) must see every finding,
-	 * otherwise ignore entries below the threshold would be deleted. When the file has ASCA ignore entries
-	 * and the threshold can hide results, run a second scan without the threshold, like the other scanners
+	 * otherwise ignore entries below the threshold would be deleted. When an ASCA ignore entry
+	 * is below the threshold (so the scan hides it), run a second scan without the threshold, like the other scanners
 	 * already do for their ignore upkeep. Must run before the temp file is deleted.
 	 */
 	private void runIgnoreUpkeepScanIfNeeded(String tempFilePath, String ignoreFilePath, Object filteredResult,
 			IgnoreUpkeepScan ignoreUpkeep) {
 		try {
-			if (filteredResult == null
-					|| com.checkmarx.eclipse.common.preferences.Preferences.getSeverityThreshold()
-							== com.checkmarx.eclipse.common.preferences.SeverityThreshold.INFO
-					|| !IgnoreManager.getInstance(project).hasIgnoredEntries(ScanEngine.ASCA)) {
-				return; // nothing can be hidden, or nothing to reconcile: the scan result is complete
+			com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold =
+					com.checkmarx.eclipse.common.preferences.Preferences.getSeverityThreshold();
+			if (filteredResult == null || threshold == com.checkmarx.eclipse.common.preferences.SeverityThreshold.INFO
+					|| !IgnoreManager.getInstance(project).hasIgnoredEntriesBelowThreshold(ScanEngine.ASCA, threshold)) {
+				return; // no ignored entry can be hidden by the threshold: the scan result is complete
 			}
 			ignoreUpkeep.required = true;
 			ignoreUpkeep.result = scanAscaFile(tempFilePath, true, "Eclipse", ignoreFilePath, false);
