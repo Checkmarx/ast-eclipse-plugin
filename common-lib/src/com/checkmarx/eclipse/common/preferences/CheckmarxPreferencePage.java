@@ -12,6 +12,10 @@ import org.eclipse.swt.custom.StyleRange;
 import org.eclipse.swt.custom.StyledText;
 import org.eclipse.swt.events.SelectionAdapter;
 import org.eclipse.swt.events.SelectionEvent;
+import org.eclipse.swt.graphics.Color;
+import org.eclipse.swt.graphics.Font;
+import org.eclipse.swt.graphics.FontData;
+import org.eclipse.swt.graphics.Rectangle;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.*;
@@ -154,8 +158,43 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         }
         severityThresholdCombo.setLayoutData(new GridData(SWT.LEFT, SWT.CENTER, false, false));
 
-        severityThresholdHint = new Label(severityThresholdComp, SWT.WRAP);
-        severityThresholdHint.setLayoutData(new GridData(GridData.FILL_HORIZONTAL));
+        // Info hint box: a blue info glyph plus the hint text, on a faint gray background with a light gray border.
+        // Both grays are blended from the page colours, so they also work in the dark theme.
+        Composite hintRow = new Composite(severityThresholdComp, SWT.NONE);
+        GridLayout hintRowLayout = new GridLayout(2, false);
+        hintRowLayout.marginWidth = 8;
+        hintRowLayout.marginHeight = 5;
+        hintRow.setLayout(hintRowLayout);
+        hintRow.setLayoutData(new GridData(SWT.LEFT, SWT.TOP, false, false)); // box width follows the text
+        Color pageBg = severityThresholdComp.getBackground();
+        Color pageFg = severityThresholdComp.getForeground();
+        Color hintFill = blend(pageBg, pageFg, 0.03);
+        Color hintBorder = blend(pageBg, pageFg, 0.12);
+        hintRow.setBackground(hintFill);
+        hintRow.setBackgroundMode(SWT.INHERIT_FORCE);
+        hintRow.addPaintListener(e -> {
+            Rectangle r = hintRow.getClientArea();
+            e.gc.setForeground(hintBorder);
+            e.gc.drawRectangle(0, 0, r.width - 1, r.height - 1);
+        });
+        hintRow.addDisposeListener(e -> {
+            hintFill.dispose();
+            hintBorder.dispose();
+        });
+
+        Label hintIcon = new Label(hintRow, SWT.NONE);
+        hintIcon.setText(new String(Character.toChars(0x24D8))); // circled "i" (ASCII-safe source)
+        hintIcon.setLayoutData(new GridData(SWT.CENTER, SWT.CENTER, false, false));
+        hintIcon.setForeground(hintIcon.getDisplay().getSystemColor(SWT.COLOR_LINK_FOREGROUND)); // theme-aware blue
+        FontData[] iconFontData = hintIcon.getFont().getFontData();
+        for (FontData fd : iconFontData) {
+            fd.setHeight(fd.getHeight() + 3); // a little taller than the text, to fill the line height
+        }
+        Font iconFont = new Font(hintIcon.getDisplay(), iconFontData);
+        hintIcon.setFont(iconFont);
+        hintIcon.addDisposeListener(e -> iconFont.dispose());
+
+        severityThresholdHint = new Label(hintRow, SWT.WRAP);
         severityThresholdCombo.addSelectionListener(new SelectionAdapter() {
             @Override
             public void widgetSelected(SelectionEvent e) {
@@ -354,6 +393,14 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         updateSeverityThresholdHint();
     }
 
+    /** A color {@code amount} (0..1) of the way from {@code from} to {@code to}; the caller disposes it. */
+    private static Color blend(Color from, Color to, double amount) {
+        return new Color(from.getDevice(),
+                (int) (from.getRed() + (to.getRed() - from.getRed()) * amount),
+                (int) (from.getGreen() + (to.getGreen() - from.getGreen()) * amount),
+                (int) (from.getBlue() + (to.getBlue() - from.getBlue()) * amount));
+    }
+
     /** Shows which severities the currently selected threshold reports. */
     private void updateSeverityThresholdHint() {
         if (severityThresholdHint == null || severityThresholdHint.isDisposed()
@@ -363,7 +410,7 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         SeverityThreshold selected = SeverityThreshold.fromLabel(severityThresholdCombo.getText());
         severityThresholdHint.setText(String.format(PluginConstants.SEVERITY_THRESHOLD_HINT_FORMAT,
                 selected.getLabel(), joinLabels(selected.getIncludedLabels())));
-        severityThresholdHint.getParent().layout();
+        severityThresholdHint.getParent().getParent().layout(true, true);
     }
 
     /** Joins labels as "A", "A & B" or "A, B & C"; the ampersand is doubled so the SWT Label shows it instead of treating it as a mnemonic. */

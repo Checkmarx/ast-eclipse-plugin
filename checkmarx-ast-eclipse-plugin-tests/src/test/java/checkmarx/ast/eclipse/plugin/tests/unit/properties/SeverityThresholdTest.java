@@ -19,9 +19,9 @@ class SeverityThresholdTest {
     }
 
     @Test
-    void levelsAreOrderedFromCriticalToInfo() {
+    void levelsAreOrderedFromCriticalToLow() {
         assertEquals(List.of(SeverityThreshold.CRITICAL, SeverityThreshold.HIGH, SeverityThreshold.MEDIUM,
-                SeverityThreshold.LOW, SeverityThreshold.INFO), List.of(SeverityThreshold.values()));
+                SeverityThreshold.LOW), List.of(SeverityThreshold.values()));
     }
 
     @Test
@@ -30,13 +30,11 @@ class SeverityThresholdTest {
         assertEquals("high", SeverityThreshold.HIGH.getCliValue());
         assertEquals("medium", SeverityThreshold.MEDIUM.getCliValue());
         assertEquals("low", SeverityThreshold.LOW.getCliValue());
-        assertEquals("info", SeverityThreshold.INFO.getCliValue());
     }
 
     @Test
     void labelsAreDisplayNames() {
         assertEquals("Critical", SeverityThreshold.CRITICAL.getLabel());
-        assertEquals("Info", SeverityThreshold.INFO.getLabel());
         assertEquals("High", SeverityThreshold.HIGH.toString());
     }
 
@@ -45,7 +43,6 @@ class SeverityThresholdTest {
         assertSame(SeverityThreshold.MEDIUM, SeverityThreshold.fromValue("medium"));
         assertSame(SeverityThreshold.MEDIUM, SeverityThreshold.fromValue("MEDIUM"));
         assertSame(SeverityThreshold.LOW, SeverityThreshold.fromValue("  Low "));
-        assertSame(SeverityThreshold.INFO, SeverityThreshold.fromValue("info"));
     }
 
     @Test
@@ -69,8 +66,7 @@ class SeverityThresholdTest {
     void includedLabelsListThisLevelAndEverythingMoreSevere() {
         assertEquals(List.of("Critical"), SeverityThreshold.CRITICAL.getIncludedLabels());
         assertEquals(List.of("Critical", "High"), SeverityThreshold.HIGH.getIncludedLabels());
-        assertEquals(List.of("Critical", "High", "Medium", "Low", "Info"),
-                SeverityThreshold.INFO.getIncludedLabels());
+        assertEquals(List.of("Critical", "High", "Medium", "Low"), SeverityThreshold.LOW.getIncludedLabels());
     }
 
     @Test
@@ -84,10 +80,11 @@ class SeverityThresholdTest {
     }
 
     @Test
-    void infoReportsEverything() {
-        for (String severity : new String[] { "critical", "high", "medium", "low", "info" }) {
-            assertTrue(SeverityThreshold.INFO.includes(severity), severity);
+    void lowReportsEverythingExceptInfo() {
+        for (String severity : new String[] { "critical", "high", "medium", "low" }) {
+            assertTrue(SeverityThreshold.LOW.includes(severity), severity);
         }
+        assertFalse(SeverityThreshold.LOW.includes("info"));
     }
 
     @Test

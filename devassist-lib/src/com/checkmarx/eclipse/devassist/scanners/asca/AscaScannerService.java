@@ -247,7 +247,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 		try {
 			com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold =
 					com.checkmarx.eclipse.common.preferences.Preferences.getSeverityThreshold();
-			if (filteredResult == null || threshold == com.checkmarx.eclipse.common.preferences.SeverityThreshold.INFO
+			if (filteredResult == null
 					|| !IgnoreManager.getInstance(project).hasIgnoredEntriesBelowThreshold(ScanEngine.ASCA, threshold)) {
 				return; // no ignored entry can be hidden by the threshold: the scan result is complete
 			}

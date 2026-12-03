@@ -7,7 +7,7 @@ import java.util.Locale;
 /**
  * Dev Assist severity threshold: the lowest severity the realtime scanners report.
  * <p>
- * The threshold is a single minimum level, ordered {@code CRITICAL > HIGH > MEDIUM > LOW > INFO}.
+ * The threshold is a single minimum level, ordered {@code CRITICAL > HIGH > MEDIUM > LOW}.
  * Choosing a level reports that level and everything more severe (the default {@link #HIGH} reports
  * Critical and High). The value is passed to the Checkmarx CLI as {@code --severity-threshold}, which
  * does the filtering and always keeps Malicious, OK and Unknown results; those are not threshold
@@ -18,8 +18,7 @@ public enum SeverityThreshold {
     CRITICAL("Critical"),
     HIGH("High"),
     MEDIUM("Medium"),
-    LOW("Low"),
-    INFO("Info");
+    LOW("Low");
 
     /** Threshold used when nothing (or an invalid value) is stored. */
     public static final SeverityThreshold DEFAULT = HIGH;
@@ -58,6 +57,9 @@ public enum SeverityThreshold {
     public boolean includes(String severity) {
         if (severity == null || severity.trim().isEmpty()) {
             return true;
+        }
+        if ("info".equalsIgnoreCase(severity.trim())) {
+            return false; // Info is below the lowest threshold (Low), so it is never shown
         }
         SeverityThreshold level = find(severity);
         return level == null || level.ordinal() <= ordinal();
