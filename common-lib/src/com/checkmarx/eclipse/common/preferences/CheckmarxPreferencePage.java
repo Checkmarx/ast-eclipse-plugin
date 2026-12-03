@@ -362,8 +362,17 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         }
         SeverityThreshold selected = SeverityThreshold.fromLabel(severityThresholdCombo.getText());
         severityThresholdHint.setText(String.format(PluginConstants.SEVERITY_THRESHOLD_HINT_FORMAT,
-                selected.getLabel(), String.join(" & ", selected.getIncludedLabels())));
+                selected.getLabel(), joinLabels(selected.getIncludedLabels())));
         severityThresholdHint.getParent().layout();
+    }
+
+    /** Joins labels as "A", "A & B" or "A, B & C". */
+    private static String joinLabels(java.util.List<String> labels) {
+        if (labels.size() <= 1) {
+            return String.join("", labels);
+        }
+        int last = labels.size() - 1;
+        return String.join(", ", labels.subList(0, last)) + " & " + labels.get(last);
     }
 
     @Override
