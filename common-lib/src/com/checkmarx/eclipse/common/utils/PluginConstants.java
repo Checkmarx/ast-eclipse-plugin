@@ -172,7 +172,7 @@ public class PluginConstants {
 
 	/**********************************Severity Threshold************************************/
 	public static final String DEVASSIST_PLUGIN_REALTIME_SCANNERS_SEVERITY_THRESHOLD_TITLE = "Checkmarx Developer Assist Realtime Scanners: Severity Threshold";
-	public static final String SEVERITY_THRESHOLD_DESCRIPTION = "Select the lowest severity the realtime scanners report. Changing it rescans your open files and the files that had findings.";
+	public static final String SEVERITY_THRESHOLD_DESCRIPTION = "Select the minimum severity for Dev Assist scans. Vulnerabilities at or above the selected level will be included in the scan results. (Default: High)";
 	public static final String SEVERITY_THRESHOLD_HINT_FORMAT = "%s: Realtime scanners will report %s vulnerabilities. Malicious packages are always reported.";
 
 	/**********************************Checkmarx MCP************************************/
