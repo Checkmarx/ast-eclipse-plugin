@@ -55,8 +55,8 @@ public final class TelemetryService {
     private static final String STATUS_RESULT_INSTALL_SUCCESS = "Plugin installed successfully.";
     private static final String EVENT_TYPE_INSTALL = "install";
     private static final String SUB_TYPE_INSTALL = "installation";
-    private static final String PREF_INSTALLATION_ID = "devassist.telemetry.installationId";
-    private static final String PREF_PENDING_INSTALL_TIMESTAMP = "devassist.telemetry.pendingInstallTimestamp";
+    private static final String PREF_INSTALLATION_ID = Preferences.PREF_INSTALLATION_ID;
+    private static final String PREF_PENDING_INSTALL_TIMESTAMP = Preferences.PREF_PENDING_INSTALL_TIMESTAMP;
     private static final String ATTR_LOGIN_TIMESTAMP = "loginTimestamp";
     private static final String ATTR_INSTALLATION_ID = "installationId";
     private static final String ATTR_INSTALLATION_TIMESTAMP = "installationTimestamp";
