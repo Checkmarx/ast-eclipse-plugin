@@ -1029,8 +1029,8 @@ public class CxFindingsView extends ViewPart {
 		fixWithAIItem.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {
 			@Override
 			public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {
+				// Fix telemetry is reported by RemediationManager once the outcome is known
 				new RemediationManager().fixWithCxOneAssist(issue, DevAssistConstants.QUICK_FIX);
-				TelemetryService.logFixWithCxOneAssistAction(issue);
 			}
 		});
 

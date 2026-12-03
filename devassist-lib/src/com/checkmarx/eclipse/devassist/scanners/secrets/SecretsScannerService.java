@@ -29,6 +29,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
 
@@ -155,6 +156,7 @@ public class SecretsScannerService extends BaseScannerService<SecretsRealtimeRes
 
             } catch (Exception e) {
                 CxLogger.error(LOG_TAG + " Secrets scanner error for " + filePath + ": " + e.getMessage(), e);
+                TelemetryService.logScanFailureEvent(ScanEngine.SECRETS, e, filePath);
             } finally {
                 CxLogger.warning(LOG_TAG + " Cleaning up temp folder: " + tempSubFolder);
                 deleteTempFolder(tempSubFolder);
