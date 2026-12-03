@@ -366,13 +366,13 @@ public class CheckmarxPreferencePage extends PreferencePage implements IWorkbenc
         severityThresholdHint.getParent().layout();
     }
 
-    /** Joins labels as "A", "A & B" or "A, B & C". */
+    /** Joins labels as "A", "A & B" or "A, B & C"; the ampersand is doubled so the SWT Label shows it instead of treating it as a mnemonic. */
     private static String joinLabels(java.util.List<String> labels) {
         if (labels.size() <= 1) {
             return String.join("", labels);
         }
         int last = labels.size() - 1;
-        return String.join(", ", labels.subList(0, last)) + " & " + labels.get(last);
+        return String.join(", ", labels.subList(0, last)) + " && " + labels.get(last);
     }
 
     @Override
