@@ -39,6 +39,9 @@ public class ProjectLifecycleListener implements IResourceChangeListener, IProje
 	private static final QualifiedName REGISTRY_KEY = new QualifiedName(PLUGIN_ID, "scanner-registry");
 	private static final QualifiedName PROBLEM_HOLDER_KEY = new QualifiedName(PLUGIN_ID, "problem-holder");
 	private static final QualifiedName STATE_HOLDER_KEY = new QualifiedName(PLUGIN_ID, "state-holder");
+	/** Job family of the per-project workspace scan jobs (used to cancel them together). */
+	public static final String WORKSPACE_SCAN_FAMILY = "com.checkmarx.workspace.scan";
+
 	private static final QualifiedName WORKSPACE_SCAN_JOB_KEY = new QualifiedName(PLUGIN_ID, "workspace-scan-job");
 
 	// Exclusion patterns (files/directories to skip during recursive scanning)
@@ -291,6 +294,11 @@ public class ProjectLifecycleListener implements IResourceChangeListener, IProje
 
 	private void startWorkspaceFileScanning(IProject project) {
 		Job scanJob = new Job("Checkmarx Workspace Scanner (" + project.getName() + ")") {
+			@Override
+			public boolean belongsTo(Object family) {
+				return WORKSPACE_SCAN_FAMILY.equals(family);
+			}
+
 			@Override
 			protected IStatus run(IProgressMonitor monitor) {
 				try {

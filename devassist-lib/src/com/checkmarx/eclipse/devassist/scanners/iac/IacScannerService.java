@@ -151,7 +151,7 @@ public class IacScannerService extends BaseScannerService<IacRealtimeResults> {
                     IacRealtimeResults scanResults = null;
 					try {
 						scanResults = wrapperProvider
-						        .iacRealtimeScan(tempFilePath, containerTool, ignoreFilePath);
+						        .iacRealtimeScan(tempFilePath, containerTool, ignoreFilePath, DevAssistUtils.getSeverityThreshold());
 					} catch (Exception e) {
 						// TODO Auto-generated catch block
 						CxLogger.warning(String.format("%s Exception occurred while IAC scan for file %s: %s", LOG_TAG, filePath, e.getMessage()));
@@ -206,6 +206,7 @@ public class IacScannerService extends BaseScannerService<IacRealtimeResults> {
                 return;
             }
             CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored IaC issues");
+            // No severity threshold on purpose: ignore entries missing from these results get deleted.
             IacRealtimeResults fullScanResults = wrapperProvider.iacRealtimeScan(tempFilePath, containerTool, "");
             if (fullScanResults != null) {
                 IacScanResultAdaptor fullScanResultAdaptor = new IacScanResultAdaptor(fullScanResults, filePath);

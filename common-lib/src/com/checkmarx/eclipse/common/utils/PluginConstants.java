@@ -170,6 +170,11 @@ public class PluginConstants {
 	public static final String ASCA_CHECKBOX = "Scan your file as you code";
 	public static final String[] CONTAINERS_TOOLS = new String[] { "docker", "podman" };
 
+	/**********************************Severity Threshold************************************/
+	public static final String DEVASSIST_PLUGIN_REALTIME_SCANNERS_SEVERITY_THRESHOLD_TITLE = "Checkmarx Developer Assist Realtime Scanners: Severity Threshold";
+	public static final String SEVERITY_THRESHOLD_DESCRIPTION = "Choose the lowest severity that the realtime scanners should report. Vulnerabilities at this severity and above are included. Changing severity threshold restarts the scan.";
+	public static final String SEVERITY_THRESHOLD_HINT_FORMAT = "%s: Realtime scanners will report %s vulnerabilities. Malicious findings are always included.";
+
 	/**********************************Checkmarx MCP************************************/
 	public static final String CHECKMARX_MCP_SECTION_TITLE = "Checkmarx : MCP";
 	public static final String MCP_DESCRIPTION = "The Model Context Protocol (MCP) provides advanced contextual analysis for secure coding.";

@@ -159,7 +159,8 @@ public class ContainerScannerService extends BaseScannerService<ContainersRealti
 
                 ContainersRealtimeResults scanResults = null;
                 try {
-                    scanResults = wrapperProvider.containersRealtimeScan(tempFilePath.toString(), ignoreFilePath);
+                    scanResults = wrapperProvider.containersRealtimeScan(tempFilePath.toString(), ignoreFilePath,
+                            DevAssistUtils.getSeverityThreshold());
                 } catch (Exception e) {
                     // TODO Auto-generated catch block
                     e.printStackTrace();
@@ -194,6 +195,7 @@ public class ContainerScannerService extends BaseScannerService<ContainersRealti
                 return;
             }
             CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored packages");
+            // No severity threshold on purpose: ignore entries missing from these results get deleted.
             ContainersRealtimeResults fullScanResults = wrapperProvider.containersRealtimeScan(tempFilePath, "");
             if (fullScanResults != null) {
                 ContainerScanResultAdaptor fullScanResultAdaptor =

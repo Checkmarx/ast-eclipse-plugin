@@ -136,7 +136,7 @@ public class SecretsScannerService extends BaseScannerService<SecretsRealtimeRes
                 String ignoreFilePath = DevAssistUtils.getIgnoreFilePath(proj);
 
                 SecretsRealtimeResults scanResults = wrapperProvider
-                        .secretsRealtimeScan(tempFilePath.get(), ignoreFilePath);
+                        .secretsRealtimeScan(tempFilePath.get(), ignoreFilePath, DevAssistUtils.getSeverityThreshold());
 
                 if (scanResults == null) {
                     CxLogger.warning(LOG_TAG + " Secrets scanner: no results returned - " + filePath);
@@ -187,6 +187,7 @@ public class SecretsScannerService extends BaseScannerService<SecretsRealtimeRes
                 return;
             }
             CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored secrets");
+            // No severity threshold on purpose: ignore entries missing from these results get deleted.
             SecretsRealtimeResults fullScanResults = wrapperProvider.secretsRealtimeScan(tempFilePath, "");
             if (fullScanResults != null) {
                 SecretsScanResultAdaptor fullScanResultAdaptor = new SecretsScanResultAdaptor(fullScanResults, filePath);

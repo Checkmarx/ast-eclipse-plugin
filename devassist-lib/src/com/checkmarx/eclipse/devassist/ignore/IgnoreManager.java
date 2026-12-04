@@ -689,6 +689,16 @@ public final class IgnoreManager {
     }
 
     /**
+     * Whether any ignored entry of the given engine has a severity that the threshold filters out of scan results.
+     * Only then does a threshold-filtered scan hide a finding that ignore upkeep needs to see.
+     */
+    public boolean hasIgnoredEntriesBelowThreshold(com.checkmarx.eclipse.devassist.utils.ScanEngine scanEngine,
+            com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold) {
+        return ignoreFileManager.getIgnoreData().values().stream()
+                .anyMatch(entry -> entry.getType() == scanEngine && !threshold.includes(entry.getSeverity()));
+    }
+
+    /**
      * Creates a list of ignore entry keys for a given scan issue.
      * For IAC and ASCA scan engines, it generates keys for each vulnerability found in the scan issue.
      * For other scan engines (OSS, SECRETS, CONTAINERS), it generates a single key using the quick fix ID.
