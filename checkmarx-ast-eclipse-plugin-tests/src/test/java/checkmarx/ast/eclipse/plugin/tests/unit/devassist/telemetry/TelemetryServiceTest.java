@@ -2,6 +2,7 @@ package checkmarx.ast.eclipse.plugin.tests.unit.devassist.telemetry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -67,8 +68,8 @@ class TelemetryServiceTest {
                 Arrays.asList("High", "High", "Medium", "Malicious", "Unknown", "OK", null));
 
         assertCommonFields(event);
-        assertEquals("Scan", event.getEventType());
-        assertEquals("scantriggerd", event.getSubType());
+        assertEquals("scan", event.getEventType());
+        assertEquals("scantriggered", event.getSubType());
         assertEquals("success", event.getStatus());
         assertEquals("Oss", event.getEngine());
         assertEquals("Critical", event.getProblemSeverity());
@@ -92,7 +93,7 @@ class TelemetryServiceTest {
     void scanFailure() {
         TelemetryEvent event = TelemetryService.buildScanFailureEvent("IaC", "boom");
 
-        assertEquals("Scan", event.getEventType());
+        assertEquals("scan", event.getEventType());
         assertEquals("failure", event.getStatus());
         assertEquals("IaC", event.getEngine());
         assertEquals("Scan failed. Reason: boom, Error Code: N/A", event.getStatusResult());
@@ -131,7 +132,7 @@ class TelemetryServiceTest {
                 "[remote \"origin\"]", "	url = https://user:tok@github.com/org/repo.git"));
         java.nio.file.Path file = java.nio.file.Files.createDirectories(dir.resolve("src")).resolve("a.java");
 
-        assertEquals("https://github.com/org/repo.git",
+        assertEquals("https://github.com/org/repo",
                 com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver.resolve(file.toString()));
         assertNull(com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver.resolve(null));
     }
@@ -147,12 +148,34 @@ class TelemetryServiceTest {
 
     @Test
     void otherClickEventsHaveNoRemediationAttributes() {
-        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "viewDetails", "Oss", "Low", "CVE-1",
+        TelemetryEvent event = TelemetryService.buildClickEvent("click", "viewDetails", "Oss", "Low", "CVE-1",
                 "success", "");
 
         assertFalse(event.getEventAttributes().containsKey("remediationMode"));
-        assertFalse(event.getEventAttributes().containsKey("vulnerabilityId"));
         assertNull(event.getApiVersion());
+    }
+
+    @Test
+    void viewDetailsIgnoreAndIgnoreAllCarryStatusResultAndVulnerabilityId() {
+        for (String subType : new String[] { "viewDetails", "ignore", "ignoreAll" }) {
+            TelemetryEvent event = TelemetryService.buildClickEvent("click", subType, "Oss", "Low", "pkg@1.0",
+                    "success", "");
+
+            assertEquals(subType, event.getSubType());
+            assertEquals("pkg@1.0", event.getEventAttributes().get("vulnerabilityId"));
+            assertNotNull(event.getStatusResult());
+            assertFalse(event.getStatusResult().isEmpty());
+        }
+    }
+
+    @Test
+    void gitRemoteUrlLosesCredentialsAndGitSuffix() {
+        assertEquals("https://github.com/org/repo",
+                com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver
+                        .stripCredentials("https://user:tok@github.com/org/repo.git"));
+        assertEquals("https://github.com/org/repo",
+                com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver
+                        .stripCredentials("https://github.com/org/repo.git/"));
     }
 
     @Test

@@ -71,11 +71,15 @@ public final class GitRemoteResolver {
         return first;
     }
 
-    /** {@code https://user:token@host/x} becomes {@code https://host/x}. */
-    static String stripCredentials(String url) {
+    /**
+     * {@code https://user:token@host/x.git} becomes {@code https://host/x}: credentials
+     * and the trailing {@code .git} are removed.
+     */
+    public static String stripCredentials(String url) {
         if (url == null || url.trim().isEmpty()) {
             return null;
         }
-        return url.trim().replaceFirst("(?i)^([a-z][a-z0-9+.-]*://)[^/@]+@", "$1");
+        return url.trim().replaceFirst("(?i)^([a-z][a-z0-9+.-]*://)[^/@]+@", "$1")
+                .replaceFirst("(?i)/+$", "").replaceFirst("(?i)\.git$", "");
     }
 }

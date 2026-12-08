@@ -43,8 +43,12 @@ public final class TelemetryService {
     // Lowercase, like the VS Code plugin and the design doc's type list
     private static final String EVENT_TYPE_CLICK = "click";
     private static final String STATUS_RESULT_REMEDIATION_SUCCESS = "Remediation completed successfully.";
+    // click events must always carry a statusResult
+    private static final String STATUS_RESULT_VIEW_DETAILS_SUCCESS = "View details completed successfully.";
+    private static final String STATUS_RESULT_IGNORE_SUCCESS = "Ignore completed successfully.";
+    private static final String STATUS_RESULT_IGNORE_ALL_SUCCESS = "Ignore all completed successfully.";
     private static final String EVENT_TYPE_AUTH = "authentication";
-    private static final String EVENT_TYPE_SCAN = "Scan";
+    private static final String EVENT_TYPE_SCAN = "scan";
 
     // Common values
     private static final String PLUGIN_TYPE = "IDE";
@@ -76,11 +80,12 @@ public final class TelemetryService {
 
     // Sub Types
     private static final String SUB_TYPE_AUTH = "authentication";
-    // Spelling taken from the design's routing table (AST-184122, open question 3)
-    private static final String SUB_TYPE_SCAN = "scantriggerd";
+    // the backend expects "scantriggered" (the earlier "scantriggerd" was a typo)
+    private static final String SUB_TYPE_SCAN = "scantriggered";
     private static final String SUB_TYPE_FIX_WITH_AI_CHAT = "fixWithAIChat";
     private static final String SUB_TYPE_VIEW_DETAILS = "viewDetails";
-    private static final String SUB_TYPE_IGNORE_PACKAGE = "ignorePackage";
+    // the backend expects "ignore", not "ignorePackage"
+    private static final String SUB_TYPE_IGNORE = "ignore";
     private static final String SUB_TYPE_IGNORE_ALL = "ignoreAll";
 
     // Engine Names
@@ -197,8 +202,10 @@ public final class TelemetryService {
     public static TelemetryEvent buildClickEvent(String eventType, String subType, String engine,
             String problemSeverity, String vulnerabilityId, String status, String statusResult, String repoUrl) {
         boolean remediation = SUB_TYPE_FIX_WITH_AI_CHAT.equals(subType);
-        String result = remediation && STATUS_SUCCESS.equals(status)
-                && (statusResult == null || statusResult.isEmpty()) ? STATUS_RESULT_REMEDIATION_SUCCESS : statusResult;
+        String result = statusResult;
+        if (STATUS_SUCCESS.equals(status) && (statusResult == null || statusResult.isEmpty())) {
+            result = defaultClickStatusResult(subType);
+        }
         TelemetryEvent.TelemetryEventBuilder builder = baseEvent(eventType, subType, status, result)
                 .aiProvider(AI_PROVIDER)
                 .engine(engine)
@@ -206,11 +213,28 @@ public final class TelemetryService {
                 .repoUrl(repoUrl);
         if (remediation) {
             builder.eventAttribute(ATTR_REMEDIATION_MODE, REMEDIATION_MODE);
-            if (vulnerabilityId != null && !vulnerabilityId.trim().isEmpty()) {
-                builder.eventAttribute(ATTR_VULNERABILITY_ID, vulnerabilityId.trim());
-            }
+        }
+        // vulnerabilityId is sent on every click event, not only fixWithAIChat
+        if (vulnerabilityId != null && !vulnerabilityId.trim().isEmpty()) {
+            builder.eventAttribute(ATTR_VULNERABILITY_ID, vulnerabilityId.trim());
         }
         return builder.build();
+    }
+
+    private static String defaultClickStatusResult(String subType) {
+        if (SUB_TYPE_FIX_WITH_AI_CHAT.equals(subType)) {
+            return STATUS_RESULT_REMEDIATION_SUCCESS;
+        }
+        if (SUB_TYPE_VIEW_DETAILS.equals(subType)) {
+            return STATUS_RESULT_VIEW_DETAILS_SUCCESS;
+        }
+        if (SUB_TYPE_IGNORE.equals(subType)) {
+            return STATUS_RESULT_IGNORE_SUCCESS;
+        }
+        if (SUB_TYPE_IGNORE_ALL.equals(subType)) {
+            return STATUS_RESULT_IGNORE_ALL_SUCCESS;
+        }
+        return "";
     }
 
     /**
@@ -528,7 +552,9 @@ public final class TelemetryService {
             case ASCA:
                 return issue.getRuleId() != null ? String.valueOf(issue.getRuleId()) : title;
             case IAC:
-                return issue.getSimilarityId() == null ? "" : issue.getSimilarityId();
+                // fall back to the title when the similarity id is missing (kics)
+                return issue.getSimilarityId() == null || issue.getSimilarityId().trim().isEmpty() ? title
+                        : issue.getSimilarityId();
             case SECRETS:
                 return title;
             case CONTAINERS:
@@ -601,7 +627,7 @@ public final class TelemetryService {
      * @param scanIssue the scan issue being acted upon
      */
     public static void logIgnorePackageAction(ScanIssue scanIssue) {
-        logUserAction(scanIssue, SUB_TYPE_IGNORE_PACKAGE, "Ignore Package");
+        logUserAction(scanIssue, SUB_TYPE_IGNORE, "Ignore Package");
     }
 
     /**
