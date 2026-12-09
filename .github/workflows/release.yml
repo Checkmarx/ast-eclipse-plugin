@@ -170,94 +170,156 @@ jobs:
           files: ./com.checkmarx.eclipse.site/target/com.checkmarx.eclipse.site-*.zip
           prerelease: ${{ inputs.rbranch != '' && inputs.rbranch != null }}
 
-      # - name: Git configuration 
-      #   run: |
-      #     git config --global safe.directory "/tmp/**/*/"
-      #     git config --global http.postBuffer 2097152000
-      #     git config --global https.postBuffer 2097152000
+      # Update site (Checkmarx/ast-eclipse-plugin-update-site), real releases only: open a PR into main with
+      # the p2 repository of this release. It merges after 2 cx-maintainers approvals. Dev releases
+      # (rbranch) are not published there.
+      - name: Configure AWS credentials for the plugins release App
+        if: ${{ !inputs.rbranch }}
+        uses: step-security/configure-aws-credentials@1448016543d4432bd608e0de7871c7bf9e9be925 # v6.2.1
+        with:
+          role-to-assume: ${{ secrets.PLUGINS_APP_ROLE_ARN }}
+          aws-region: ${{ secrets.PLUGINS_APP_AWS_REGION }}
+          role-session-name: plugins-release-update-site
 
-      # - name: Ensure Git LFS is enabled
-      #   run: |
-      #     git lfs install
-      #     git lfs track "plugins/*.jar" # Ensure large JARs are tracked
-      #     git add .gitattributes
-      #     git commit -m "Ensure LFS tracking for large JAR files" || echo "No changes to commit"
+      - name: Fetch GitHub App private key
+        if: ${{ !inputs.rbranch }}
+        uses: step-security/aws-secretsmanager-get-secrets@102b6b2a2528747bcc321bb99ef326d8be7ef58f # v3.0.1
+        with:
+          secret-ids: PLUGINS_APP_KEY,${{ secrets.PLUGINS_APP_SECRET_NAME }}
 
-      # - name: Clone target repository and push changes via PR
-      #   env:
-      #     GH_TOKEN: ${{ secrets.ECLIPSE_SITE_TOKEN }}
-      #   run: |
-      #     # Clone the repository
-      #     git clone https://x-access-token:${{ secrets.ECLIPSE_SITE_TOKEN }}@github.com/Checkmarx/ast-eclipse-plugin-update-site.git update-site
-      #     cd update-site
+      - name: Mask each line of the private key
+        if: ${{ !inputs.rbranch }}
+        run: |
+          while IFS= read -r line; do
+            line="${line%$'\r'}"
+            if [ -n "${line}" ]; then
+              echo "::add-mask::${line}"
+            fi
+          done <<< "${PLUGINS_APP_KEY}"
 
-      #     # Ensure Git LFS is installed
-      #     git lfs install
+      - name: Create GitHub App token
+        id: app-token
+        if: ${{ !inputs.rbranch }}
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ secrets.PLUGINS_APP_CLIENT_ID }}
+          private-key: ${{ env.PLUGINS_APP_KEY }}
+          owner: Checkmarx
+          repositories: ast-eclipse-plugin-update-site
+          permission-contents: write  # push the update-site branch (Git LFS included)
+          permission-pull-requests: write  # open the PR and enable auto-merge
 
-      #     # # Configure Git user to prevent commit errors
-      #     # git config --global user.email ""
-      #     # git config --global user.name ""
+      - name: Remove the private key from the environment
+        if: ${{ !inputs.rbranch }}
+        run: echo "PLUGINS_APP_KEY=" >> "${GITHUB_ENV}"
 
-      #     # Fetch all branches
-      #     git fetch --all
+      - name: Checkout ast-eclipse-plugin-update-site
+        if: ${{ !inputs.rbranch }}
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          repository: Checkmarx/ast-eclipse-plugin-update-site
+          ref: main
+          path: update-site
+          token: ${{ steps.app-token.outputs.token }}
+          lfs: false  # every jar is replaced, so the old ones are not downloaded
+          persist-credentials: false
 
-      #     # Ensure the branch exists and check it out
-      #     if git show-ref --verify --quiet refs/remotes/origin/${{ env.GH_BRANCH_NAME }}; then
-      #       echo "Branch ${{ env.GH_BRANCH_NAME }} exists remotely."
-      #       git checkout -B ${{ env.GH_BRANCH_NAME }} origin/${{ env.GH_BRANCH_NAME }}
-      #     else
-      #       echo "Branch ${{ env.GH_BRANCH_NAME }} does not exist remotely."
-      #       exit 1
-      #     fi
+      - name: Copy the p2 repository into the update site
+        id: site
+        if: ${{ !inputs.rbranch }}
+        env:
+          TAG: ${{ inputs.tag }}
+          JIRA_TICKET: ${{ inputs.jira_ticket }}
+        run: |
+          if ! [[ "${JIRA_TICKET}" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]]; then
+            echo "::error::'${JIRA_TICKET}' is not a Jira ticket ID (e.g. AST-12345)."
+            exit 1
+          fi
+          src="${GITHUB_WORKSPACE}/com.checkmarx.eclipse.site/target/repository"
+          for f in p2.index artifacts.jar artifacts.xml.xz content.jar content.xml.xz \
+                   "features/com.checkmarx.eclipse.feature_${TAG}.jar" "plugins/com.checkmarx.eclipse.plugin_${TAG}.jar"; do
+            if [ ! -f "${src}/${f}" ]; then
+              echo "::error::${f} is missing from the built p2 repository."
+              exit 1
+            fi
+          done
+          command -v rsync > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq rsync; }
+          cd update-site
+          git lfs install --local
+          # Mirror the build output; keep .git and the LFS rules (.gitattributes: *.jar).
+          rsync -a --delete --exclude='.git' --exclude='.gitattributes' --exclude='.github' "${src}/" ./
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The update site already has ${TAG}."
+            echo "changed=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          # Every added or changed jar must be stored as a Git LFS pointer, never as a plain blob.
+          while IFS= read -r jar; do
+            if ! git cat-file -p ":${jar}" | head -c 200 | grep -q '^version https://git-lfs.github.com/spec/v1'; then
+              echo "::error::${jar} would be committed without Git LFS."
+              exit 1
+            fi
+          done < <(git diff --cached --name-only --diff-filter=AM -- '*.jar')
+          git --no-pager diff --cached --stat
+          echo "changed=true" >> "${GITHUB_OUTPUT}"
 
-      #     # Create a feature branch
-      #     FEATURE_BRANCH="update-site/${{ env.GH_RELEASE_TAG_NAME }}"
-      #     git checkout -b "$FEATURE_BRANCH"
+      # Until everyone stops updating the site by hand: never overwrite someone else's open PR branch.
+      - name: Look for an open update-site PR for this version
+        id: existing
+        if: ${{ !inputs.rbranch && steps.site.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: other/release-${{ inputs.tag }}
+          BOT: ${{ steps.app-token.outputs.app-slug }}[bot]
+        run: |
+          pr=$(gh api "repos/Checkmarx/ast-eclipse-plugin-update-site/pulls?state=open&head=Checkmarx:${BRANCH}" \
+            --jq '.[0] | select(. != null) | "\(.user.login) \(.html_url)"')
+          if [ -n "${pr}" ] && [ "${pr%% *}" != "${BOT}" ]; then
+            echo "::notice::${pr#* } (by ${pr%% *}) already updates the update site; leaving it as is."
+            echo "url=${pr#* }" >> "${GITHUB_OUTPUT}"
+          fi
 
-      #     echo "===== Files BEFORE COPY ====="
-      #     ls -lh ../com.checkmarx.eclipse.site/target/repository/
+      - name: Create the update-site pull request
+        id: site_pr
+        if: ${{ !inputs.rbranch && steps.site.outputs.changed == 'true' && steps.existing.outputs.url == '' }}
+        uses: step-security/create-pull-request@50c103da2b9ca12cd5bc013fc6931051a5aa872b # v8.1.1
+        with:
+          token: ${{ steps.app-token.outputs.token }}
+          path: update-site
+          base: main
+          branch: other/release-${{ inputs.tag }}
+          commit-message: Release ${{ inputs.tag }} (${{ inputs.jira_ticket }})
+          title: Release ${{ inputs.tag }} (${{ inputs.jira_ticket }})
+          body: |
+            Updates the Eclipse update site to ${{ inputs.tag }} with the p2 repository built by the [${{ inputs.tag }} release](https://github.com/Checkmarx/ast-eclipse-plugin/releases/tag/${{ inputs.tag }}).
 
-      #     # Copy new files without deleting .git directory
-      #     rsync -av --delete --exclude='.git' ../com.checkmarx.eclipse.site/target/repository/ ./
+      - name: Enable auto-merge (squash after 2 cx-maintainers approvals)
+        if: ${{ !inputs.rbranch && steps.site_pr.outputs.pull-request-number != '' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          PR_NUMBER: ${{ steps.site_pr.outputs.pull-request-number }}
+        run: gh pr merge "${PR_NUMBER}" --repo Checkmarx/ast-eclipse-plugin-update-site --auto --squash
 
-      #     # Debugging: List files in repository after copying
-      #     echo "===== Files AFTER COPY ====="
-      #     ls -lh .
-
-      #     # Dynamically track all .jar files in the plugins/ and features/ directories
-      #     find plugins -name "*.jar" -exec git lfs track {} +
-      #     find features -name "*.jar" -exec git lfs track {} +
-
-      #     # Ensure .gitattributes is added
-      #     git add .gitattributes
-      #     git add .
-
-      #     # Debugging: Show LFS-tracked files
-      #     echo "===== Git LFS-tracked files ====="
-      #     git lfs ls-files
-
-      #     git commit -m "Update Eclipse update site for ${{ env.GH_RELEASE_TAG_NAME }} (${{ inputs.jira_ticket }})" || echo "No changes to commit"
-
-      #     # Ensure the correct remote URL
-      #     git remote set-url origin https://x-access-token:${{ secrets.ECLIPSE_SITE_TOKEN }}@github.com/CheckmarxDev/ast-eclipse-plugin-update-site.git
-
-      #     # Push the feature branch
-      #     git push origin "$FEATURE_BRANCH"
-
-      #     # Create PR with Jira ID at the end of the title
-      #     gh pr create \
-      #       --repo CheckmarxDev/ast-eclipse-plugin-update-site \
-      #       --base "${{ env.GH_BRANCH_NAME }}" \
-      #       --head "$FEATURE_BRANCH" \
-      #       --title "Update Eclipse update site for ${{ env.GH_RELEASE_TAG_NAME }} (${{ inputs.jira_ticket }})" \
-      #       --body "Automated update of Eclipse update site for release ${{ env.GH_RELEASE_TAG_NAME }}."
-
-      #     # Squash and merge the PR, then delete the branch
-      #     gh pr merge \
-      #       --repo CheckmarxDev/ast-eclipse-plugin-update-site \
-      #       --squash \
-      #       --auto \
-      #       --delete-branch
+      - name: Update-site summary
+        if: ${{ !inputs.rbranch }}
+        env:
+          TAG: ${{ inputs.tag }}
+          CHANGED: ${{ steps.site.outputs.changed }}
+          EXISTING_PR: ${{ steps.existing.outputs.url }}
+          PR_URL: ${{ steps.site_pr.outputs.pull-request-url }}
+        run: |
+          {
+            echo "### Eclipse update site for ${TAG}"
+            echo ""
+            if [ "${CHANGED}" != "true" ]; then
+              echo "The update site already has ${TAG}; no PR."
+            elif [ -n "${EXISTING_PR}" ]; then
+              echo "${EXISTING_PR} (opened by hand) already updates the update site; no new PR."
+            else
+              echo "${PR_URL} merges automatically after 2 approvals from cx-maintainers."
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"
   
   
   
