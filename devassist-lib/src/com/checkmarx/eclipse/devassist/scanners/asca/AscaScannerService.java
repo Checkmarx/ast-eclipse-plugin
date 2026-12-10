@@ -20,6 +20,7 @@ import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 
 /**
  * ASCA (Application Source Code Analysis) scanner service.
@@ -114,6 +115,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			return new AscaScanResultAdaptor(ascaScanResult, filePath, proj);
 		} catch (Exception e) {
 			CxLogger.error(LOG_TAG + " Scan failed: " + e.getMessage(), e);
+			TelemetryService.logScanFailureEvent(com.checkmarx.eclipse.devassist.model.ScanEngine.ASCA, e, filePath);
 			return null;
 		}
 	}
@@ -235,6 +237,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			return scanAscaFile(filePath, true, "Eclipse", ignoreFilePath);
 		} catch (Exception e) {
 			CxLogger.error(LOG_TAG + " ASCA scan error: " + e.getMessage(), e);
+			TelemetryService.logScanFailureEvent(com.checkmarx.eclipse.devassist.model.ScanEngine.ASCA, e, filePath);
 			return null;
 		}
 	}

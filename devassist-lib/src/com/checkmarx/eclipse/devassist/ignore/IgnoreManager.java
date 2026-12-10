@@ -157,19 +157,20 @@ public final class IgnoreManager {
      * @param issueToIgnore The scan issue to ignore across all files
      * @param clickId       The ID that was clicked to trigger the ignore action
      */
-    public void addAllIgnoredEntry(ScanIssue issueToIgnore, String clickId) {
+    public int addAllIgnoredEntry(ScanIssue issueToIgnore, String clickId) {
+        int ignoredCount = 0;
         try {
             CxLogger.info(String.format("RTS-Ignore: Adding ignore entry for issue: %s", issueToIgnore.getTitle()));
             String vulnerabilityKey = createJsonKeyForIgnoreEntry(issueToIgnore, clickId);
             CxLogger.info("RTS-Ignore: Ignoring all vulnerabilities for: " + vulnerabilityKey);
             if (vulnerabilityKey.isEmpty()) {
                 CxLogger.info("RTS-Ignore: Ignoring all vulnerabilities failed. Vulnerability key is empty.");
-                return;
+                return 0;
             }
             IgnoreEntry ignoreEntry = buildIgnoreEntry(issueToIgnore, clickId);
             if (Objects.isNull(ignoreEntry)) {
                 // Notification removed: use Eclipse MessageDialog instead
-                return;
+                return 0;
             }
             // Best-effort: pick up every other currently-known occurrence of this
             // vulnerability from the problem holder. This may legitimately be empty
@@ -208,11 +209,13 @@ public final class IgnoreManager {
             }
             ignoreEntry.files = fileRefs;
             ignoreFileManager.updateIgnoreData(vulnerabilityKey, ignoreEntry);
+            ignoredCount = fileRefs.size();
             CxLogger.info(String.format("RTS-Ignore: Successfully added ignore entry for issue: %s", issueToIgnore.getTitle()));
         } catch (Exception e) {
             CxLogger.warning("RTS-Ignore: Failed to add ignore-all entry for issue: "
                     + (issueToIgnore != null ? issueToIgnore.getTitle() : "unknown") + " - " + e.getMessage());
         }
+        return ignoredCount;
     }
 
 

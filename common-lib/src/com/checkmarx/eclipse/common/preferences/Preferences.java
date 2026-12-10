@@ -3,14 +3,10 @@ package com.checkmarx.eclipse.common.preferences;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
-
 import org.eclipse.core.runtime.Platform;
-import org.eclipse.core.runtime.preferences.InstanceScope;
-import org.eclipse.ui.preferences.ScopedPreferenceStore;
 
 import com.checkmarx.eclipse.common.listener.IAuthenticationSuccessHandler;
+import com.checkmarx.eclipse.common.listener.ILoginTelemetryHandler;
 import com.checkmarx.eclipse.common.listener.IMcpInstallHandler;
 import com.checkmarx.eclipse.common.listener.IMcpUninstallHandler;
 import com.checkmarx.eclipse.common.listener.ISettingsChangeNotifier;
@@ -42,10 +38,23 @@ public class Preferences {
     public static final String USER_PREF_IAC_ENABLED = "userPref.scanner.iac.enabled";
     public static final String USER_PREFERENCES_SET = "userPreferences.set";
 
-    public static final ScopedPreferenceStore STORE = new ScopedPreferenceStore(InstanceScope.INSTANCE, QUALIFIER);
+    // Install telemetry state. Like the login keys above, it belongs to the IDE, not to a workspace.
+    public static final String PREF_INSTALLATION_ID = "devassist.telemetry.installationId";
+    public static final String PREF_PENDING_INSTALL_TIMESTAMP = "devassist.telemetry.pendingInstallTimestamp";
+
+    // Workspace store; login and install-telemetry keys are also kept at IDE level (see IdeScopedPreferenceStore)
+    public static final IdeScopedPreferenceStore STORE = new IdeScopedPreferenceStore(QUALIFIER);
+
+    static {
+        // Make a newly opened workspace see the IDE-level login and installation id
+        STORE.syncFromIdeLevel();
+    }
 
     // Handler for post-authentication UI setup (registered by devassist-lib)
     private static IAuthenticationSuccessHandler authSuccessHandler;
+
+    // Handler that reports login telemetry (registered by devassist-lib)
+    private static ILoginTelemetryHandler loginTelemetryHandler;
 
     // Notifiers for settings changes (registered by main plugin and devassist-lib).
     // A List is used because both bundles register their own notifier for different
@@ -102,6 +111,14 @@ public class Preferences {
 
     public static void setAuthenticationSuccessHandler(IAuthenticationSuccessHandler handler) {
         authSuccessHandler = handler;
+    }
+
+    public static void setLoginTelemetryHandler(ILoginTelemetryHandler handler) {
+        loginTelemetryHandler = handler;
+    }
+
+    public static ILoginTelemetryHandler getLoginTelemetryHandler() {
+        return loginTelemetryHandler;
     }
 
     public static IAuthenticationSuccessHandler getAuthenticationSuccessHandler() {
