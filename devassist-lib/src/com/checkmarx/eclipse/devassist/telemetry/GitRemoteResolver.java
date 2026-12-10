@@ -80,6 +80,6 @@ public final class GitRemoteResolver {
             return null;
         }
         return url.trim().replaceFirst("(?i)^([a-z][a-z0-9+.-]*://)[^/@]+@", "$1")
-                .replaceFirst("(?i)/+$", "").replaceFirst("(?i)\.git$", "");
+                .replaceFirst("(?i)/+$", "").replaceFirst("(?i)\\.git$", "");
     }
 }
