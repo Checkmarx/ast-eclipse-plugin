@@ -163,8 +163,8 @@ public class RemediationLinkHandler {
                     CxLogger.warning("RTS-Fix: Remediation action failed, no active project found for IGNORE_ALL_OF_THIS_TYPE");
                     return false;
                 }
-                com.checkmarx.eclipse.devassist.ignore.IgnoreManager.getInstance(project).addAllIgnoredEntry(scanIssue, actionId);
-                TelemetryService.logIgnoreAllAction(scanIssue);
+                int ignoredCount = com.checkmarx.eclipse.devassist.ignore.IgnoreManager.getInstance(project).addAllIgnoredEntry(scanIssue, actionId);
+                TelemetryService.logIgnoreAllAction(scanIssue, ignoredCount);
                 deleteMarkersForAllMatches(project, scanIssue);
                 refreshFindingsView();
                 com.checkmarx.eclipse.devassist.ui.findings.ignore.DevAssistIgnoredFindings.refreshIfOpen();

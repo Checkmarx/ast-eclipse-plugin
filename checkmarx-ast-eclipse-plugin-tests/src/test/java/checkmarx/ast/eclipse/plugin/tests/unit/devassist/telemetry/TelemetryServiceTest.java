@@ -63,7 +63,7 @@ class TelemetryServiceTest {
     }
 
     @Test
-    void scanEventCountsSeveritiesAndReportsHighest() {
+    void scanEventCountsSeveritiesWithoutSeparateSeverity() {
         TelemetryEvent event = TelemetryService.buildScanEvent("Oss",
                 Arrays.asList("High", "High", "Medium", "Malicious", "Unknown", "OK", null));
 
@@ -72,7 +72,7 @@ class TelemetryServiceTest {
         assertEquals("scantriggered", event.getSubType());
         assertEquals("success", event.getStatus());
         assertEquals("Oss", event.getEngine());
-        assertEquals("Critical", event.getProblemSeverity());
+        assertNull(event.getProblemSeverity());
         assertEquals(Integer.valueOf(6), event.getTotalCount());
         assertEquals("Critical=1, High=2, Medium=1, Low=0, Info=2", event.getStatusResult());
         assertEquals("v2", event.getApiVersion());
@@ -84,7 +84,7 @@ class TelemetryServiceTest {
         TelemetryEvent event = TelemetryService.buildScanEvent("Secrets", Collections.emptyList());
 
         assertEquals("success", event.getStatus());
-        assertEquals("", event.getProblemSeverity());
+        assertNull(event.getProblemSeverity());
         assertEquals(Integer.valueOf(0), event.getTotalCount());
         assertEquals("Critical=0, High=0, Medium=0, Low=0, Info=0", event.getStatusResult());
     }
@@ -101,7 +101,7 @@ class TelemetryServiceTest {
 
     @Test
     void remediationEventHasModeAndVulnerabilityId() {
-        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "Oss", "High",
+        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "Oss",
                 "CVE-2024-1", "success", "");
 
         assertCommonFields(event);
@@ -109,7 +109,8 @@ class TelemetryServiceTest {
         assertEquals("fixWithAIChat", event.getSubType());
         assertEquals("Copilot", event.getAiProvider());
         assertEquals("Oss", event.getEngine());
-        assertEquals("High", event.getProblemSeverity());
+        assertNull(event.getProblemSeverity());
+        assertEquals(Integer.valueOf(1), event.getTotalCount());
         assertEquals("DevAssist", event.getEventAttributes().get("remediationMode"));
         assertEquals("CVE-2024-1", event.getEventAttributes().get("vulnerabilityId"));
         assertEquals("Remediation completed successfully.", event.getStatusResult());
@@ -118,7 +119,7 @@ class TelemetryServiceTest {
     @Test
     void clickEventAndScanEventCarryRepoUrl() {
         assertEquals("https://github.com/org/repo", TelemetryService.buildClickEvent("click", "fixWithAIChat", "Oss",
-                "High", "x@1", "success", "", "https://github.com/org/repo").getRepoUrl());
+                "x@1", "success", "", "https://github.com/org/repo").getRepoUrl());
         assertEquals("https://github.com/org/repo", TelemetryService.buildScanEvent("Oss", Collections.emptyList(),
                 "https://github.com/org/repo").getRepoUrl());
     }
@@ -139,7 +140,7 @@ class TelemetryServiceTest {
 
     @Test
     void remediationEventOmitsBlankVulnerabilityId() {
-        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "Secrets", "High", "  ",
+        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "Secrets", "  ",
                 "failure", "Remediation failed. Reason: x, Error Code: N/A");
 
         assertFalse(event.getEventAttributes().containsKey("vulnerabilityId"));
@@ -148,7 +149,7 @@ class TelemetryServiceTest {
 
     @Test
     void otherClickEventsHaveNoRemediationAttributes() {
-        TelemetryEvent event = TelemetryService.buildClickEvent("click", "viewDetails", "Oss", "Low", "CVE-1",
+        TelemetryEvent event = TelemetryService.buildClickEvent("click", "viewDetails", "Oss", "CVE-1",
                 "success", "");
 
         assertFalse(event.getEventAttributes().containsKey("remediationMode"));
@@ -158,7 +159,7 @@ class TelemetryServiceTest {
     @Test
     void viewDetailsIgnoreAndIgnoreAllCarryStatusResultAndVulnerabilityId() {
         for (String subType : new String[] { "viewDetails", "ignore", "ignoreAll" }) {
-            TelemetryEvent event = TelemetryService.buildClickEvent("click", subType, "Oss", "Low", "pkg@1.0",
+            TelemetryEvent event = TelemetryService.buildClickEvent("click", subType, "Oss", "pkg@1.0",
                     "success", "");
 
             assertEquals(subType, event.getSubType());
@@ -179,15 +180,11 @@ class TelemetryServiceTest {
     }
 
     @Test
-    void clickSeverityUsesAnalyticsLabels() {
-        assertEquals("Critical", TelemetryService.analyticsSeverity("critical"));
-        assertEquals("Critical", TelemetryService.analyticsSeverity("Malicious"));
-        assertEquals("High", TelemetryService.analyticsSeverity(" HIGH "));
-        assertEquals("Medium", TelemetryService.analyticsSeverity("Medium"));
-        assertEquals("Low", TelemetryService.analyticsSeverity("Low"));
-        assertEquals("Info", TelemetryService.analyticsSeverity("Unknown"));
-        assertEquals("Info", TelemetryService.analyticsSeverity(null));
-        assertEquals("", TelemetryService.analyticsSeverity("OK"));
+    void clickEventsCountOneUnlessToldOtherwise() {
+        assertEquals(Integer.valueOf(1),
+                TelemetryService.buildClickEvent("click", "ignore", "Oss", "p@1", "success", "").getTotalCount());
+        assertEquals(Integer.valueOf(4), TelemetryService
+                .buildClickEvent("click", "ignoreAll", "Oss", "p@1", "success", "", null, 4).getTotalCount());
     }
 
     @Test

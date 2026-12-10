@@ -695,8 +695,8 @@ public class CxFindingsView extends ViewPart {
 
 			// Use IgnoreManager to add all matching issues (matches JetBrains implementation)
 			IgnoreManager ignoreManager = IgnoreManager.getInstance(project);
-			ignoreManager.addAllIgnoredEntry(issue, DevAssistConstants.QUICK_FIX);
-			TelemetryService.logIgnoreAllAction(issue);
+			int ignoredCount = ignoreManager.addAllIgnoredEntry(issue, DevAssistConstants.QUICK_FIX);
+			TelemetryService.logIgnoreAllAction(issue, ignoredCount);
 
 			// Refresh the tree to remove the ignored findings from the view
 			refreshTreeWithFilter();

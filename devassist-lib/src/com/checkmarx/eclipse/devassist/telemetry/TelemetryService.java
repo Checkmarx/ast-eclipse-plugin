@@ -118,10 +118,9 @@ public final class TelemetryService {
      * @param eventType       the type of event (e.g., "Click")
      * @param subType         the specific action (e.g., "fixWithAIChat", "viewDetails")
      * @param engine          the scan engine type
-     * @param problemSeverity the severity of the issue
      */
-    public static void setUserEventDataForLogs(String eventType, String subType, String engine, String problemSeverity) {
-        send(buildClickEvent(eventType, subType, engine, problemSeverity, null, STATUS_SUCCESS, ""));
+    public static void setUserEventDataForLogs(String eventType, String subType, String engine) {
+        send(buildClickEvent(eventType, subType, engine, null, STATUS_SUCCESS, ""));
     }
 
     /**
@@ -193,14 +192,22 @@ public final class TelemetryService {
      * (when not blank) the vulnerability id are added as event attributes.
      */
     public static TelemetryEvent buildClickEvent(String eventType, String subType, String engine,
-            String problemSeverity, String vulnerabilityId, String status, String statusResult) {
-        return buildClickEvent(eventType, subType, engine, problemSeverity, vulnerabilityId, status, statusResult,
-                null);
+            String vulnerabilityId, String status, String statusResult) {
+        return buildClickEvent(eventType, subType, engine, vulnerabilityId, status, statusResult, null);
     }
 
     /** Same as above, with the repository URL of the file the finding is in (may be null). */
     public static TelemetryEvent buildClickEvent(String eventType, String subType, String engine,
-            String problemSeverity, String vulnerabilityId, String status, String statusResult, String repoUrl) {
+            String vulnerabilityId, String status, String statusResult, String repoUrl) {
+        return buildClickEvent(eventType, subType, engine, vulnerabilityId, status, statusResult, repoUrl, 1);
+    }
+
+    /**
+     * Same as above, with the number of vulnerabilities the click acted on, sent as
+     * {@code totalCount} (1 for a single finding, the ignored count for "ignore all").
+     */
+    public static TelemetryEvent buildClickEvent(String eventType, String subType, String engine,
+            String vulnerabilityId, String status, String statusResult, String repoUrl, int totalCount) {
         boolean remediation = SUB_TYPE_FIX_WITH_AI_CHAT.equals(subType);
         String result = statusResult;
         if (STATUS_SUCCESS.equals(status) && (statusResult == null || statusResult.isEmpty())) {
@@ -209,7 +216,7 @@ public final class TelemetryService {
         TelemetryEvent.TelemetryEventBuilder builder = baseEvent(eventType, subType, status, result)
                 .aiProvider(AI_PROVIDER)
                 .engine(engine)
-                .problemSeverity(problemSeverity)
+                .totalCount(totalCount)
                 .repoUrl(repoUrl);
         if (remediation) {
             builder.eventAttribute(ATTR_REMEDIATION_MODE, REMEDIATION_MODE);
@@ -348,8 +355,8 @@ public final class TelemetryService {
 
     /**
      * Builds a successful scan event for one engine: severity counts in
-     * {@code statusResult}, highest severity in {@code problemSeverity}, total in
-     * {@code totalCount}. A scan without findings is reported too.
+     * {@code statusResult}, total in {@code totalCount}. No separate severity is sent.
+     * A scan without findings is reported too.
      *
      * @param engine     telemetry engine name (Oss, Secrets, IaC, Asca, Containers)
      * @param severities raw severity of every finding of this engine
@@ -370,13 +377,9 @@ public final class TelemetryService {
             }
         }
         int total = 0;
-        String highest = "";
         StringBuilder statusResult = new StringBuilder();
         for (int i = 0; i < SEVERITY_LABELS.length; i++) {
             total += counts[i];
-            if (highest.isEmpty() && counts[i] > 0) {
-                highest = SEVERITY_LABELS[i];
-            }
             if (i > 0) {
                 statusResult.append(", ");
             }
@@ -384,7 +387,6 @@ public final class TelemetryService {
         }
         return baseEvent(EVENT_TYPE_SCAN, SUB_TYPE_SCAN, STATUS_SUCCESS, statusResult.toString())
                 .engine(engine)
-                .problemSeverity(highest)
                 .totalCount(total)
                 .repoUrl(repoUrl)
                 .apiVersion(API_VERSION)
@@ -574,16 +576,19 @@ public final class TelemetryService {
      * @param actionName    the action name, used only for logging
      */
     private static void logUserAction(ScanIssue scanIssue, String actionSubType, String actionName) {
+        logUserAction(scanIssue, actionSubType, actionName, 1);
+    }
+
+    private static void logUserAction(ScanIssue scanIssue, String actionSubType, String actionName, int totalCount) {
         if (Objects.isNull(scanIssue)) {
             CxLogger.warning("Telemetry: Cannot log " + actionName + " action - scan issue is null");
             return;
         }
 
         String engine = mapScanEngineToTelemetryEngine(scanIssue.getScanEngine());
-        String severity = analyticsSeverity(scanIssue.getSeverity());
 
-        send(buildClickEvent(EVENT_TYPE_CLICK, actionSubType, engine, severity, vulnerabilityIdOf(scanIssue),
-                STATUS_SUCCESS, "", GitRemoteResolver.resolve(scanIssue.getFilePath())));
+        send(buildClickEvent(EVENT_TYPE_CLICK, actionSubType, engine, vulnerabilityIdOf(scanIssue),
+                STATUS_SUCCESS, "", GitRemoteResolver.resolve(scanIssue.getFilePath()), totalCount));
     }
 
     /**
@@ -607,7 +612,7 @@ public final class TelemetryService {
             return;
         }
         send(buildClickEvent(EVENT_TYPE_CLICK, SUB_TYPE_FIX_WITH_AI_CHAT,
-                mapScanEngineToTelemetryEngine(scanIssue.getScanEngine()), analyticsSeverity(scanIssue.getSeverity()),
+                mapScanEngineToTelemetryEngine(scanIssue.getScanEngine()),
                 vulnerabilityIdOf(scanIssue), STATUS_FAILURE, failureStatusResult("Remediation failed", failureReason),
                 GitRemoteResolver.resolve(scanIssue.getFilePath())));
     }
@@ -633,10 +638,11 @@ public final class TelemetryService {
     /**
      * Logs user action for "Ignore all of this type".
      *
-     * @param scanIssue the scan issue being acted upon
+     * @param scanIssue    the scan issue being acted upon
+     * @param ignoredCount number of vulnerabilities that were ignored, sent as {@code totalCount}
      */
-    public static void logIgnoreAllAction(ScanIssue scanIssue) {
-        logUserAction(scanIssue, SUB_TYPE_IGNORE_ALL, "Ignore All");
+    public static void logIgnoreAllAction(ScanIssue scanIssue, int ignoredCount) {
+        logUserAction(scanIssue, SUB_TYPE_IGNORE_ALL, "Ignore All", Math.max(ignoredCount, 1));
     }
 
     /**
@@ -662,16 +668,6 @@ public final class TelemetryService {
             default:
                 return ENGINE_OSS; // default fallback
         }
-    }
-
-    /**
-     * Severity label sent in click/remediation events, the same one scan events use and the
-     * JetBrains plugin sends: Critical, High, Medium, Low or Info (Malicious counts as
-     * Critical, anything unrecognised as Info, "OK" - no vulnerability - as empty).
-     */
-    public static String analyticsSeverity(String severity) {
-        int index = severityIndex(severity);
-        return index < 0 ? "" : SEVERITY_LABELS[index];
     }
 
     /**
