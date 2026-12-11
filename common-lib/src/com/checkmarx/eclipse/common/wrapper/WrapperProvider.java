@@ -265,4 +265,51 @@ public class WrapperProvider {
 	public SecretsRealtimeResults secretsRealtimeScan(String path, String ignoreFilePath) throws Exception {
 		return CxWrapperFactory.build().secretsRealtimeScan(path, ignoreFilePath);
 	}
+
+	// ------------------------------------------------------------------------------------------
+	// Overloads that also pass the Dev Assist severity threshold (CLI --severity-threshold).
+	// The CLI does the filtering. A null or blank threshold adds no flag, so these behave like the
+	// methods above in that case. The methods above stay unchanged for existing callers.
+	// ------------------------------------------------------------------------------------------
+
+	/**
+	 * Run a Checkmarx ASCA realtime scan on a file, reporting only findings at or above the threshold.
+	 * @param severityThreshold lower-case level (critical, high, medium, low, info) or null for no filtering
+	 */
+	public ScanResult scanAsca(String path, boolean latestVersion, String agent, String ignoreFilePath,
+			String severityThreshold) throws Exception {
+		return CxWrapperFactory.build().ScanAsca(path, latestVersion, agent, ignoreFilePath, severityThreshold);
+	}
+
+	/**
+	 * Run a Checkmarx OSS realtime scan on a manifest file, reporting only findings at or above the threshold.
+	 */
+	public OssRealtimeResults ossRealtimeScan(String path, String ignoreFilePath, String severityThreshold)
+			throws Exception {
+		return CxWrapperFactory.build().ossRealtimeScan(path, ignoreFilePath, severityThreshold);
+	}
+
+	/**
+	 * Run a Checkmarx Containers realtime scan on a file, reporting only findings at or above the threshold.
+	 */
+	public ContainersRealtimeResults containersRealtimeScan(String path, String ignoreFilePath,
+			String severityThreshold) throws Exception {
+		return CxWrapperFactory.build().containersRealtimeScan(path, ignoreFilePath, severityThreshold);
+	}
+
+	/**
+	 * Run a Checkmarx IaC realtime scan on a file, reporting only findings at or above the threshold.
+	 */
+	public IacRealtimeResults iacRealtimeScan(String path, String containerTool, String ignoreFilePath,
+			String severityThreshold) throws Exception {
+		return CxWrapperFactory.build().iacRealtimeScan(path, containerTool, ignoreFilePath, severityThreshold);
+	}
+
+	/**
+	 * Run a Checkmarx Secrets realtime scan on a file, reporting only findings at or above the threshold.
+	 */
+	public SecretsRealtimeResults secretsRealtimeScan(String path, String ignoreFilePath, String severityThreshold)
+			throws Exception {
+		return CxWrapperFactory.build().secretsRealtimeScan(path, ignoreFilePath, severityThreshold);
+	}
 }

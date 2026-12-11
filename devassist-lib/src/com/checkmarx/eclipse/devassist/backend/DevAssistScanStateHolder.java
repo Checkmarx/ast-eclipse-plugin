@@ -152,6 +152,15 @@ public class DevAssistScanStateHolder {
 	 * @return Composite state hash
 	 */
 	public static long computeFileStateHash(String filePath) {
+		// The severity threshold is part of the key, so a threshold change invalidates cached entries by construction.
+		return withSeverityThreshold(computeContentStateHash(filePath));
+	}
+
+	private static long withSeverityThreshold(long contentHash) {
+		return contentHash * 31 + com.checkmarx.eclipse.common.preferences.Preferences.getSeverityThreshold().ordinal();
+	}
+
+	private static long computeContentStateHash(String filePath) {
 		try {
 			java.nio.file.Path path = java.nio.file.Paths.get(filePath);
 			long fileModified = java.nio.file.Files.getLastModifiedTime(path).toMillis();

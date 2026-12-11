@@ -104,13 +104,20 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 				return null;
 			}
 			// Run ASCA scan with proper temp file management
-			Object rawResults = runAscaScan(filePath, fileContent);
+			IgnoreUpkeepScan ignoreUpkeep = new IgnoreUpkeepScan();
+			Object rawResults = runAscaScan(filePath, fileContent, ignoreUpkeep);
 			if (rawResults == null) {
 				return null;
 			}
 			com.checkmarx.ast.asca.ScanResult ascaScanResult = (com.checkmarx.ast.asca.ScanResult) rawResults;
-			// Update line numbers for ignored ASCA issues if any exist
-			updateIgnoredFileDataOnLatestResult(ascaScanResult, filePath, proj);
+			// Update line numbers for ignored ASCA issues if any exist. Use the unfiltered scan when the
+			// severity threshold may have hidden results; if that scan was needed but failed, skip the
+			// reconciliation so ignore entries are never removed based on filtered results.
+			if (!ignoreUpkeep.required) {
+				updateIgnoredFileDataOnLatestResult(ascaScanResult, filePath, proj);
+			} else if (ignoreUpkeep.result != null) {
+				updateIgnoredFileDataOnLatestResult(ignoreUpkeep.result, filePath, proj);
+			}
 			return new AscaScanResultAdaptor(ascaScanResult, filePath, proj);
 		} catch (Exception e) {
 			CxLogger.error(LOG_TAG + " Scan failed: " + e.getMessage(), e);
@@ -207,7 +214,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 	 * Run ASCA scan with synchronized temp file management. Ensures temp files are
 	 * properly created and cleaned up.
 	 */
-	private Object runAscaScan(String filePath, String fileContent) {
+	private Object runAscaScan(String filePath, String fileContent, IgnoreUpkeepScan ignoreUpkeep) {
 		synchronized (SCAN_LOCK) {
 			String tempFilePath = saveTempFile(Paths.get(filePath).getFileName().toString(), fileContent);
 			if (tempFilePath == null) {
@@ -220,6 +227,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 				String ignoreFilePath = getIgnoreFilePath(project);
 				Object scanResult = executeAscaScanner(tempFilePath, ignoreFilePath);
 				CxLogger.info(LOG_TAG + " ASCA scan completed");
+				runIgnoreUpkeepScanIfNeeded(tempFilePath, ignoreFilePath, scanResult, ignoreUpkeep);
 				return scanResult;
 			} finally {
 				deleteFile(tempFilePath);
@@ -228,11 +236,42 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 	}
 
 	/**
+	 * The scan above only reports findings at or above the severity threshold, but the ignore-entry
+	 * reconciliation (line numbers, and removal of entries whose finding is gone) must see every finding,
+	 * otherwise ignore entries below the threshold would be deleted. When an ASCA ignore entry
+	 * is below the threshold (so the scan hides it), run a second scan without the threshold, like the other scanners
+	 * already do for their ignore upkeep. Must run before the temp file is deleted.
+	 */
+	private void runIgnoreUpkeepScanIfNeeded(String tempFilePath, String ignoreFilePath, Object filteredResult,
+			IgnoreUpkeepScan ignoreUpkeep) {
+		try {
+			com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold =
+					com.checkmarx.eclipse.common.preferences.Preferences.getSeverityThreshold();
+			if (filteredResult == null
+					|| !IgnoreManager.getInstance(project).hasIgnoredEntriesBelowThreshold(ScanEngine.ASCA, threshold)) {
+				return; // no ignored entry can be hidden by the threshold: the scan result is complete
+			}
+			ignoreUpkeep.required = true;
+			ignoreUpkeep.result = scanAscaFile(tempFilePath, true, "Eclipse", ignoreFilePath, false);
+		} catch (Exception e) {
+			CxLogger.warning(LOG_TAG + " Unfiltered ASCA scan for ignore upkeep failed: " + e.getMessage());
+		}
+	}
+
+	/** Outcome of the unfiltered scan used to reconcile ignore entries (see runIgnoreUpkeepScanIfNeeded). */
+	private static final class IgnoreUpkeepScan {
+		/** True when an unfiltered scan was needed because the threshold may hide results. */
+		boolean required;
+		/** Result of that scan; null if it was not needed or failed. */
+		com.checkmarx.ast.asca.ScanResult result;
+	}
+
+	/**
 	 * Execute ASCA scan using CxWrapperFactory.
 	 */
 	private Object executeAscaScanner(String filePath, String ignoreFilePath) {
 		try {
-			return scanAscaFile(filePath, true, "Eclipse", ignoreFilePath);
+			return scanAscaFile(filePath, true, "Eclipse", ignoreFilePath, true);
 		} catch (Exception e) {
 			CxLogger.error(LOG_TAG + " ASCA scan error: " + e.getMessage(), e);
 			return null;
@@ -372,11 +411,19 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 		}
 	}
 
+	/**
+	 * @param applySeverityThreshold true for the scan whose results are shown (CLI reports only findings at or
+	 *                               above the Dev Assist severity threshold); false for the unfiltered pass that
+	 *                               only reconciles ignore entries
+	 */
 	private com.checkmarx.ast.asca.ScanResult scanAscaFile(String path, boolean ascaLatestVersion, String agent,
-			String ignoreFilePath) throws IOException, CxException, InterruptedException {
+			String ignoreFilePath, boolean applySeverityThreshold) throws IOException, CxException, InterruptedException {
 		com.checkmarx.ast.asca.ScanResult scanResult = null;
 		try {
-			scanResult = wrapperProvider.scanAsca(path, ascaLatestVersion, agent, null);
+			scanResult = applySeverityThreshold
+					? wrapperProvider.scanAsca(path, ascaLatestVersion, agent, null,
+							com.checkmarx.eclipse.devassist.utils.DevAssistUtils.getSeverityThreshold())
+					: wrapperProvider.scanAsca(path, ascaLatestVersion, agent, null);
 		} catch (IOException e) {
 			 CxLogger.warning(String.format("%s IOException occurred while ASCA scan for file %s: %s", LOG_TAG, path, e.getMessage()));
 		} catch (InterruptedException e) {
