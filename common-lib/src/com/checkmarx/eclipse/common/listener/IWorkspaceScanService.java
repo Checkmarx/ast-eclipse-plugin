@@ -14,4 +14,16 @@ public interface IWorkspaceScanService {
 	 * are scanned with the newly authenticated credentials.
 	 */
 	void scanWorkspace();
+
+	/**
+	 * Rescan only the files that are open in the editors (real-time scanners).
+	 * {@link #scanWorkspace()} does this as its second half.
+	 */
+	void scanOpenEditors();
+
+	/**
+	 * Rescan only the open projects (OSS manifests), without the open editors.
+	 * {@link #scanWorkspace()} does this as its first half.
+	 */
+	void scanOpenProjects();
 }

@@ -51,12 +51,13 @@ import com.checkmarx.eclipse.devassist.ui.findings.marker.MarkerIssueMapper;
  * <li>The scan-state cache is cleared, so unchanged files are not skipped as "already scanned".</li>
  * <li>All findings are removed: the results store, the editor gutter icons / underlines and the
  * markers of every file that had findings. The Findings view empties.</li>
- * <li>The remembered files are rescanned one by one and each result is published as it arrives. If a
- * file's rescan fails or is skipped, its previous findings that still fit the new threshold are put
+ * <li>The files open in the editors are rescanned first (and awaited, up to a time limit), so their
+ * results show up before anything else.</li>
+ * <li>The other remembered files are rescanned one by one and each result is published as it arrives. If
+ * a file's rescan fails or is skipped, its previous findings that still fit the new threshold are put
  * back, so a failed scan never leaves a file blank.</li>
- * <li>Then the existing workspace scan runs ({@link IWorkspaceScanService#scanWorkspace()}): it
- * re-scans every OSS manifest file of the open projects and re-schedules the files open in the
- * editors.</li>
+ * <li>Then the rest of the workspace scan runs ({@link IWorkspaceScanService#scanOpenProjects()}): it
+ * re-scans every OSS manifest file of the open projects.</li>
  * </ol>
  * The ignore file is never touched here.
  */
@@ -75,6 +76,9 @@ public final class SeverityThresholdRescanner {
 	/** Longest time to wait for cancelled scans to end; a hung CLI call must not block the threshold change. */
 	private static final long CANCEL_WAIT_TIMEOUT_MS = 30_000L;
 	private static final long CANCEL_WAIT_POLL_MS = 100L;
+
+	/** Longest time to wait for the open-file scans before the workspace scan starts anyway. */
+	private static final long OPEN_FILES_WAIT_TIMEOUT_MS = 120_000L;
 
 	private SeverityThresholdRescanner() {
 	}
@@ -283,13 +287,35 @@ public final class SeverityThresholdRescanner {
 		runnable.run();
 	}
 
+	/** Rescans the files open in the editors and waits (bounded) until their scans have ended. */
+	private static void scanOpenFilesFirst(IProgressMonitor monitor) {
+		try {
+			IWorkspaceScanService scanService = Preferences.getWorkspaceScanService();
+			if (scanService == null) {
+				return;
+			}
+			scanService.scanOpenEditors();
+			IJobManager jobManager = Job.getJobManager();
+			long deadline = System.currentTimeMillis() + OPEN_FILES_WAIT_TIMEOUT_MS;
+			while (jobManager.find(RealTimeScanJob.SCAN_FAMILY).length > 0 && !monitor.isCanceled()
+					&& System.currentTimeMillis() < deadline) {
+				Thread.sleep(CANCEL_WAIT_POLL_MS);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		} catch (Exception e) {
+			CxLogger.warning(LOG_TAG + " Open files rescan failed: " + e.getMessage());
+		}
+	}
+
 	private static void finishWithWorkspaceScan() {
 		try {
 			IWorkspaceScanService scanService = Preferences.getWorkspaceScanService();
 			if (scanService != null) {
-				scanService.scanWorkspace();
+				// The open editors were already rescanned first (scanOpenFilesFirst).
+				scanService.scanOpenProjects();
 			} else {
-				CxLogger.warning(LOG_TAG + " No workspace scan service registered; cannot rescan manifests/editors");
+				CxLogger.warning(LOG_TAG + " No workspace scan service registered; cannot rescan manifests");
 			}
 		} catch (Exception e) {
 			CxLogger.warning(LOG_TAG + " Workspace rescan failed: " + e.getMessage());
@@ -312,7 +338,7 @@ public final class SeverityThresholdRescanner {
 		}
 	}
 
-	/** Cancels running scans, clears every finding, rescans the files that had findings, then the workspace. */
+	/** Cancels running scans, clears every finding, rescans open files, the other files that had findings, then the workspace. */
 	private static final class ApplyThresholdJob extends Job {
 
 		private final Set<ScannerType> enabledScanners;
@@ -337,7 +363,8 @@ public final class SeverityThresholdRescanner {
 				// 4. Remove all findings now; the new results arrive as the scans finish.
 				clearFindings(snapshot);
 
-				// 5. Rescan those files, then the existing workspace scan (OSS manifests, open editors).
+				// 5. Open files first, then the other files that had findings, then the OSS manifests.
+				scanOpenFilesFirst(monitor);
 				if (!snapshot.isEmpty()) {
 					rescanFiles(snapshot, monitor);
 				}
@@ -393,7 +420,7 @@ public final class SeverityThresholdRescanner {
 				if (file == null) {
 					continue; // file was deleted or is outside the workspace
 				}
-				// Files open in an editor are rescanned from the live buffer by the workspace scan that follows.
+				// Files open in an editor were already rescanned from the live buffer (scanOpenFilesFirst).
 				if (openEditorPaths.contains(path)) {
 					continue;
 				}
