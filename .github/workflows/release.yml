@@ -280,12 +280,31 @@ jobs:
             echo "url=${pr#* }" >> "${GITHUB_OUTPUT}"
           fi
 
+      # sign-commits creates the commit through the API, without a git push,
+      # so the staged Git LFS jars are uploaded first.
+      - name: Upload the update-site Git LFS files
+        if: ${{ !inputs.rbranch && steps.site.outputs.changed == 'true' && steps.existing.outputs.url == '' }}
+        working-directory: update-site
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          mapfile -t oids < <(git diff --cached --name-only --diff-filter=AM -- '*.jar' | while IFS= read -r jar; do
+            git cat-file -p ":${jar}" | sed -n 's/^oid sha256://p'
+          done)
+          echo "Uploading ${#oids[@]} Git LFS object(s)."
+          if [ "${#oids[@]}" -gt 0 ]; then
+            auth=$(printf 'x-access-token:%s' "${APP_TOKEN}" | base64 -w0)
+            echo "::add-mask::${auth}"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" lfs push --object-id origin "${oids[@]}"
+          fi
+
       - name: Create the update-site pull request
         id: site_pr
         if: ${{ !inputs.rbranch && steps.site.outputs.changed == 'true' && steps.existing.outputs.url == '' }}
         uses: step-security/create-pull-request@50c103da2b9ca12cd5bc013fc6931051a5aa872b # v8.1.1
         with:
           token: ${{ steps.app-token.outputs.token }}
+          sign-commits: true  # the commit is created through the API as the App, so GitHub shows it as Verified
           path: update-site
           base: main
           branch: other/release-${{ inputs.tag }}
@@ -299,7 +318,13 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBER: ${{ steps.site_pr.outputs.pull-request-number }}
-        run: gh pr merge "${PR_NUMBER}" --repo Checkmarx/ast-eclipse-plugin-update-site --auto --squash
+          VERIFIED: ${{ steps.site_pr.outputs.pull-request-commits-verified }}
+        run: |
+          if [ "${VERIFIED}" = "false" ]; then
+            echo "::error::GitHub does not show the update-site PR commits as verified, so the PR cannot be squash-merged."
+            exit 1
+          fi
+          gh pr merge "${PR_NUMBER}" --repo Checkmarx/ast-eclipse-plugin-update-site --auto --squash
 
       - name: Update-site summary
         if: ${{ !inputs.rbranch }}
