@@ -12,6 +12,9 @@ import java.util.Collections;
 import org.junit.jupiter.api.Test;
 
 import com.checkmarx.ast.telemetry.TelemetryEvent;
+import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.model.ScanIssue;
+import com.checkmarx.eclipse.devassist.model.Vulnerability;
 import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 
 /**
@@ -208,5 +211,49 @@ class TelemetryServiceTest {
         assertEquals("https://***@host/x", TelemetryService.sanitize("https://user:pw@host/x"));
         assertEquals("Bearer ***", TelemetryService.sanitize("Bearer abc.def"));
         assertEquals(256, TelemetryService.sanitize("a ".repeat(400)).length());
+    }
+
+    private static ScanIssue issue(ScanEngine engine, String title, String... cves) {
+        ScanIssue issue = new ScanIssue();
+        issue.setScanEngine(engine);
+        issue.setTitle(title);
+        java.util.List<Vulnerability> vulns = new java.util.ArrayList<>();
+        for (String cve : cves) {
+            Vulnerability v = new Vulnerability();
+            v.setCve(cve);
+            vulns.add(v);
+        }
+        issue.setVulnerabilities(vulns);
+        return issue;
+    }
+
+    @Test
+    void vulnerabilityIdIsFirstNonBlankCveForOssAndContainers() {
+        assertEquals("CVE-2021-44228",
+                TelemetryService.vulnerabilityIdOf(issue(ScanEngine.OSS, "lodash", " ", "CVE-2021-44228", "CVE-2")));
+        assertEquals("CVE-2023-0001",
+                TelemetryService.vulnerabilityIdOf(issue(ScanEngine.CONTAINERS, "nginx", "CVE-2023-0001")));
+    }
+
+    @Test
+    void vulnerabilityIdFallsBackWhenNoCve() {
+        ScanIssue oss = issue(ScanEngine.OSS, "lodash", " ");
+        oss.setPackageVersion("4.17.20");
+        assertEquals("lodash@4.17.20", TelemetryService.vulnerabilityIdOf(oss));
+        assertEquals("lodash", TelemetryService.vulnerabilityIdOf(issue(ScanEngine.OSS, "lodash")));
+
+        ScanIssue container = issue(ScanEngine.CONTAINERS, "nginx");
+        container.setImageTag("1.25");
+        assertEquals("nginx:1.25", TelemetryService.vulnerabilityIdOf(container));
+
+        ScanIssue nullList = issue(ScanEngine.OSS, "lodash");
+        nullList.setVulnerabilities(null);
+        assertEquals("lodash", TelemetryService.vulnerabilityIdOf(nullList));
+    }
+
+    @Test
+    void vulnerabilityIdIgnoresCveForOtherEngines() {
+        assertEquals("AWS key", TelemetryService.vulnerabilityIdOf(issue(ScanEngine.SECRETS, "AWS key", "CVE-1")));
+        assertEquals("Open port", TelemetryService.vulnerabilityIdOf(issue(ScanEngine.IAC, "Open port", "CVE-1")));
     }
 }

@@ -542,9 +542,10 @@ public final class TelemetryService {
 
     /**
      * Identifier of the finding, like the VS Code plugin: ASCA rule id, IaC similarity id,
-     * Secrets title, Containers image:tag, OSS package@version.
+     * Secrets title, Containers and OSS first CVE (falling back to image:tag / package@version
+     * when no CVE is reported).
      */
-    static String vulnerabilityIdOf(ScanIssue issue) {
+    public static String vulnerabilityIdOf(ScanIssue issue) {
         String title = issue.getTitle() == null ? "" : issue.getTitle();
         ScanEngine engine = issue.getScanEngine();
         if (engine == null) {
@@ -560,12 +561,36 @@ public final class TelemetryService {
             case SECRETS:
                 return title;
             case CONTAINERS:
+                String containerCve = firstCve(issue);
+                if (containerCve != null) {
+                    return containerCve;
+                }
                 return issue.getImageTag() != null && !issue.getImageTag().isEmpty() ? title + ":" + issue.getImageTag()
                         : title;
             default:
+                String ossCve = firstCve(issue);
+                if (ossCve != null) {
+                    return ossCve;
+                }
                 return issue.getPackageVersion() != null && !issue.getPackageVersion().isEmpty()
                         ? title + "@" + issue.getPackageVersion() : title;
         }
+    }
+
+    /**
+     * First non-blank CVE of the issue's vulnerabilities, or null when none is reported.
+     */
+    private static String firstCve(ScanIssue issue) {
+        if (issue.getVulnerabilities() == null) {
+            return null;
+        }
+        return issue.getVulnerabilities().stream()
+                .filter(Objects::nonNull)
+                .map(v -> v.getCve())
+                .filter(cve -> cve != null && !cve.trim().isEmpty())
+                .map(String::trim)
+                .findFirst()
+                .orElse(null);
     }
 
     /**
