@@ -72,7 +72,6 @@ public final class GitRemoteResolver {
     }
 
     /**
-     * {@code https://user:token@host/x.git} becomes {@code https://host/x}: credentials
      * and the trailing {@code .git} are removed.
      */
     public static String stripCredentials(String url) {
