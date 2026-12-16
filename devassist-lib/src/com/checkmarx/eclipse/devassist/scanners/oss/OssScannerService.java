@@ -30,6 +30,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.PackageManager;
 
@@ -139,7 +140,8 @@ public class OssScannerService extends BaseScannerService<OssRealtimeResults> {
 				return scanResultAdaptor;
 
 			} catch (Exception e) {
-				CxLogger.error(LOG_TAG + " Scan failed for file " + filePath + ": " + e.getMessage(), e);
+				CxLogger.error(LOG_TAG + " Scan failed for file " + filePath + ": " + e.getMessage());
+				TelemetryService.logScanFailureEvent(ScanEngine.OSS, e.getMessage(), filePath);
 				return null;
 			} finally {
 				CxLogger.info(LOG_TAG + " Deleting temporary OSS folder");
@@ -157,7 +159,7 @@ public class OssScannerService extends BaseScannerService<OssRealtimeResults> {
 	private void updateIgnoredFileDataOnLatestResult(String tempFilePath, String filePath) {
 		try {
 			IgnoreManager ignoreManager = IgnoreManager.getInstance(project);
-			if (!ignoreManager.hasIgnoredEntries(com.checkmarx.eclipse.devassist.utils.ScanEngine.OSS)) {
+			if (!ignoreManager.hasIgnoredEntries(ScanEngine.OSS)) {
 				return;
 			}
 			CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored packages");

@@ -1,6 +1,6 @@
 package com.checkmarx.eclipse.devassist.ignore;
 
-import com.checkmarx.eclipse.devassist.utils.ScanEngine;
+import com.checkmarx.eclipse.devassist.model.ScanEngine;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 

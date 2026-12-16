@@ -9,6 +9,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanIssue;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.common.utils.CxLogger;
 import org.eclipse.core.resources.IProject;
@@ -164,6 +165,7 @@ public class ContainerScannerService extends BaseScannerService<ContainersRealti
                 } catch (Exception e) {
                     // TODO Auto-generated catch block
                     e.printStackTrace();
+                    TelemetryService.logScanFailureEvent(ScanEngine.CONTAINERS, e.getMessage(), filePath);
                 }
 
                 updateIgnoredFileDataOnLatestResult(tempFilePath.toString(), proj != null ? proj : this.project,
@@ -172,7 +174,7 @@ public class ContainerScannerService extends BaseScannerService<ContainersRealti
                 return new ContainerScanResultAdaptor(scanResults, this.fileType, filePath);
 
             } catch (IOException e) {
-                CxLogger.error(LOG_TAG + " Container Realtime Scan failed: " + e.getMessage(), e);
+                CxLogger.error(LOG_TAG + " Container Realtime Scan failed: " + e.getMessage());
             } finally {
                 if (Objects.nonNull(tempSubFolder)) {
                     deleteTempFolder(tempSubFolder);
@@ -191,7 +193,7 @@ public class ContainerScannerService extends BaseScannerService<ContainersRealti
     private void updateIgnoredFileDataOnLatestResult(String tempFilePath, IProject proj, String filePath) {
         try {
             IgnoreManager ignoreManager = IgnoreManager.getInstance(proj);
-            if (!ignoreManager.hasIgnoredEntries(com.checkmarx.eclipse.devassist.utils.ScanEngine.CONTAINERS)) {
+            if (!ignoreManager.hasIgnoredEntries(ScanEngine.CONTAINERS)) {
                 return;
             }
             CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored packages");

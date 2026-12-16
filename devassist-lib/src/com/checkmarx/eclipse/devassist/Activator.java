@@ -21,6 +21,10 @@ public class Activator extends Plugin {
 	public void start(BundleContext context) throws Exception {
 		super.start(context);
 
+		// Record the installation (and its pending install event) as early as possible,
+		// before the user can log in; it is persisted so a shutdown does not lose it.
+		com.checkmarx.eclipse.devassist.telemetry.TelemetryService.ensureInstallation();
+
 		try {
 			// Step 1: Register scanner preferences listener
 			// Bridges CheckmarxPreferencePage changes to GlobalScannerController

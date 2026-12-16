@@ -28,6 +28,15 @@ public class CxLogger {
 	}
 
 	/**
+	 * Add entry as error, without an exception (no stack trace is logged)
+	 *
+	 * @param msg
+	 */
+	public static void error(String msg) {
+		log(Status.ERROR, msg, null);
+	}
+
+	/**
 	 * Add entry as warning
 	 *
 	 * @param msg

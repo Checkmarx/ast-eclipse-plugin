@@ -695,8 +695,8 @@ public class CxFindingsView extends ViewPart {
 
 			// Use IgnoreManager to add all matching issues (matches JetBrains implementation)
 			IgnoreManager ignoreManager = IgnoreManager.getInstance(project);
-			ignoreManager.addAllIgnoredEntry(issue, DevAssistConstants.QUICK_FIX);
-			TelemetryService.logIgnoreAllAction(issue);
+			int ignoredCount = ignoreManager.addAllIgnoredEntry(issue, DevAssistConstants.QUICK_FIX);
+			TelemetryService.logIgnoreAllAction(issue, ignoredCount);
 
 			// Refresh the tree to remove the ignored findings from the view
 			refreshTreeWithFilter();
@@ -1029,8 +1029,8 @@ public class CxFindingsView extends ViewPart {
 		fixWithAIItem.addSelectionListener(new org.eclipse.swt.events.SelectionAdapter() {
 			@Override
 			public void widgetSelected(org.eclipse.swt.events.SelectionEvent e) {
+				// Fix telemetry is reported by RemediationManager once the outcome is known
 				new RemediationManager().fixWithCxOneAssist(issue, DevAssistConstants.QUICK_FIX);
-				TelemetryService.logFixWithCxOneAssistAction(issue);
 			}
 		});
 

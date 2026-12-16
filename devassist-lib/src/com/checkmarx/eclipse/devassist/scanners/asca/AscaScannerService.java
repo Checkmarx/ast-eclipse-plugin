@@ -19,7 +19,8 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
-import com.checkmarx.eclipse.devassist.utils.ScanEngine;
+import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 
 /**
  * ASCA (Application Source Code Analysis) scanner service.
@@ -120,7 +121,8 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			}
 			return new AscaScanResultAdaptor(ascaScanResult, filePath, proj);
 		} catch (Exception e) {
-			CxLogger.error(LOG_TAG + " Scan failed: " + e.getMessage(), e);
+			CxLogger.error(LOG_TAG + " Scan failed: " + e.getMessage());
+			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e.getMessage(), filePath);
 			return null;
 		}
 	}
@@ -273,7 +275,8 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 		try {
 			return scanAscaFile(filePath, true, "Eclipse", ignoreFilePath, true);
 		} catch (Exception e) {
-			CxLogger.error(LOG_TAG + " ASCA scan error: " + e.getMessage(), e);
+			CxLogger.error(LOG_TAG + " ASCA scan error: " + e.getMessage());
+			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e.getMessage(), filePath);
 			return null;
 		}
 	}
@@ -403,7 +406,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			CxLogger.info(LOG_TAG + " Temporary file deleted: " + path);
 
 		} catch (SecurityException e) {
-			CxLogger.error(LOG_TAG + " Security error deleting file: " + e.getMessage(), e);
+			CxLogger.error(LOG_TAG + " Security error deleting file: " + e.getMessage());
 		} catch (IOException e) {
 			CxLogger.warning(LOG_TAG + " Failed to delete temp file: " + filePath);
 		} catch (Exception e) {

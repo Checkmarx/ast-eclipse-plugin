@@ -13,6 +13,7 @@ import com.checkmarx.eclipse.common.utils.CxLogger;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
 import com.checkmarx.eclipse.devassist.model.ScanIssue;
 import com.checkmarx.eclipse.devassist.model.Vulnerability;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
 import com.checkmarx.eclipse.devassist.utils.PackageManager;
 
@@ -32,6 +33,9 @@ import com.checkmarx.eclipse.devassist.utils.PackageManager;
  */
 public final class RemediationManager {
 
+	/** Failure reason reported when the prompt could not be handed to Copilot. */
+	private static final String AI_AGENT_NOT_AVAILABLE = "AI agent not available";
+
 	// private static final Logger LOGGER =
 	// PluginUtils.getLogger(RemediationManager.class);
 
@@ -47,7 +51,14 @@ public final class RemediationManager {
 	 * @param actionId  the action ID for vulnerability-specific fixes
 	 */
 	public void fixWithCxOneAssist(@NonNull ScanIssue scanIssue, String actionId) {
-		String prompt = buildRemediationPrompt(scanIssue, actionId);
+		String prompt;
+		try {
+			prompt = buildRemediationPrompt(scanIssue, actionId);
+		} catch (RuntimeException e) {
+			// The prompt could not even be built; later outcomes are reported by applyFix
+			TelemetryService.logFixWithCxOneAssistFailure(scanIssue, e.getMessage());
+			throw e;
+		}
 		applyFix(scanIssue, prompt);
 	}
 
@@ -99,7 +110,11 @@ public final class RemediationManager {
 		if (aiSuccess) {
 			CxLogger.info(format("RTS-Fix: %s remediation sent to Copilot for issue: %s, for file: %s",
 					scanIssue.getScanEngine().name(), scanIssue.getTitle(), scanIssue.getFilePath()));
+			// Reported once the prompt reached Copilot, like the JetBrains plugin
+			TelemetryService.logFixWithCxOneAssistAction(scanIssue);
 		} else {
+			// The prompt did not reach Copilot (not installed / not signed in); it is still copied below
+			TelemetryService.logFixWithCxOneAssistFailure(scanIssue, AI_AGENT_NOT_AVAILABLE);
 			// Fallback: Copy to clipboard with notification when Copilot is not available
 			if (copyToClipboardAndNotify(prompt, notificationTitle, DEV_ASSIST_COPY_FIX_PROMPT)) {
 				CxLogger.info(format("RTS-Fix: %s remediation completed (clipboard) for issue: %s, for file: %s",

@@ -30,6 +30,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
 
@@ -155,6 +156,7 @@ public class IacScannerService extends BaseScannerService<IacRealtimeResults> {
 					} catch (Exception e) {
 						// TODO Auto-generated catch block
 						CxLogger.warning(String.format("%s Exception occurred while IAC scan for file %s: %s", LOG_TAG, filePath, e.getMessage()));
+						TelemetryService.logScanFailureEvent(ScanEngine.IAC, e.getMessage(), filePath);
 					}
 
                     if (scanResults == null) {
@@ -169,7 +171,7 @@ public class IacScannerService extends BaseScannerService<IacRealtimeResults> {
                     return scanResultAdaptor;
                 }
             } catch (IOException e) {
-                CxLogger.error(LOG_TAG + " Error executing IaC scanner for " + filePath + ": " + e.getMessage(), e);
+                CxLogger.error(LOG_TAG + " Error executing IaC scanner for " + filePath + ": " + e.getMessage());
             } finally {
                 CxLogger.info(filePath);
                 if (Objects.nonNull(saveResult)) {
@@ -202,7 +204,7 @@ public class IacScannerService extends BaseScannerService<IacRealtimeResults> {
             String containerTool) {
         try {
             IgnoreManager ignoreManager = IgnoreManager.getInstance(proj);
-            if (!ignoreManager.hasIgnoredEntries(com.checkmarx.eclipse.devassist.utils.ScanEngine.IAC)) {
+            if (!ignoreManager.hasIgnoredEntries(ScanEngine.IAC)) {
                 return;
             }
             CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored IaC issues");
