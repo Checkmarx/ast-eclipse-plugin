@@ -108,7 +108,7 @@ ast-eclipse-plugin/
 | IDE Framework | Eclipse OSGi / RCP | 4.11+ |
 | UI Toolkit | SWT / JFace | Bundled with Eclipse |
 | Build System | Maven + Eclipse Tycho | Tycho 4.0.11 |
-| Platform API | ast-cli-java-wrapper | 2.4.23 |
+| Platform API | ast-cli-java-wrapper | 2.3.36 |
 | Event Bus | Google Guava | Bundled with Eclipse |
 | Git Integration | JGit | Bundled with Eclipse |
 | JSON | Jackson | 2.21.1 |
