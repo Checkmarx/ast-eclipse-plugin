@@ -125,7 +125,8 @@ public class OssScannerService extends BaseScannerService<OssRealtimeResults> {
 				CxLogger.info(LOG_TAG + " Starting Realtime OSS Scan on File: " + filePath);
 
 				String ignoreFilePath = com.checkmarx.eclipse.devassist.utils.DevAssistUtils.getIgnoreFilePath(project);
-				OssRealtimeResults scanResults = wrapperProvider.ossRealtimeScan(mainTempPath.get(), ignoreFilePath);
+				OssRealtimeResults scanResults = wrapperProvider.ossRealtimeScan(mainTempPath.get(), ignoreFilePath,
+						com.checkmarx.eclipse.devassist.utils.DevAssistUtils.getSeverityThreshold());
 				if (scanResults == null) {
 					return null;
 				}
@@ -160,6 +161,7 @@ public class OssScannerService extends BaseScannerService<OssRealtimeResults> {
 				return;
 			}
 			CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored packages");
+			// No severity threshold on purpose: ignore entries missing from these results get deleted.
 			OssRealtimeResults fullScanResults = wrapperProvider.ossRealtimeScan(tempFilePath, "");
 			if (fullScanResults != null && fullScanResults.getPackages() != null) {
 				OssScanResultAdaptor fullScanResultAdaptor = new OssScanResultAdaptor(fullScanResults, filePath);

@@ -332,8 +332,15 @@ public class ProblemDecorator {
 			String annotationType = "com.checkmarx.eclipse.findings.ignored" +
 					(DevAssistUtils.isDarkTheme() ? "_dark" : "");
 
+			com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold = com.checkmarx.eclipse.common.preferences.Preferences
+					.getSeverityThreshold();
 			for (IgnoreEntry entry : ignoreFileManager.getAllIgnoreEntries()) {
 				if (entry.getFiles() == null) {
+					continue;
+				}
+				// Display-only: ignored entries below the severity threshold get no ignored gutter icon.
+				// The ignore file itself is never modified.
+				if (!threshold.includes(entry.getSeverity())) {
 					continue;
 				}
 				for (IgnoreEntry.FileReference ref : entry.getFiles()) {

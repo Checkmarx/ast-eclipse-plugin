@@ -24,6 +24,9 @@ import org.eclipse.core.runtime.Platform;
  */
 public class RealTimeScanJob extends Job {
 
+	/** Job family shared by every Checkmarx real-time scan job (used to cancel them together). */
+	public static final String SCAN_FAMILY = "com.checkmarx.realtime.scan";
+
 	private final IFile file;
 	private final String fileName;
 
@@ -231,7 +234,7 @@ public class RealTimeScanJob extends Job {
 	public boolean belongsTo(Object family) {
 		// Group all Checkmarx real-time scan jobs together
 		// This allows Eclipse to cancel all scans at once if needed
-		return family != null && family.equals("com.checkmarx.realtime.scan");
+		return family != null && family.equals(SCAN_FAMILY);
 	}
 
 	/**

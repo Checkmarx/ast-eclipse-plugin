@@ -135,12 +135,24 @@ jobs:
         if: steps.ast-cli-java-wrapper.outputs.current_tag != steps.ast-cli-java-wrapper.outputs.release_tag
         run: echo "PLUGINS_APP_KEY=" >> "${GITHUB_ENV}"
 
+      # sign-commits creates the commits through the API, without a git push,
+      # so the Git LFS jar is uploaded first.
+      - name: Upload the Git LFS files
+        if: steps.ast-cli-java-wrapper.outputs.current_tag != steps.ast-cli-java-wrapper.outputs.release_tag
+        env:
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          auth=$(printf 'x-access-token:%s' "${APP_TOKEN}" | base64 -w0)
+          echo "::add-mask::${auth}"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" lfs push origin HEAD
+
       - name: Create Pull Request
         id: create_pull_request
         if: steps.ast-cli-java-wrapper.outputs.current_tag != steps.ast-cli-java-wrapper.outputs.release_tag
         uses: step-security/create-pull-request@50c103da2b9ca12cd5bc013fc6931051a5aa872b # v8.1.1
         with:
           token: ${{ steps.app-token.outputs.token }}
+          sign-commits: true  # commits are created through the API as the App, so GitHub shows them as Verified
           commit-message: Update ast-cli-java-wrapper to ${{ steps.ast-cli-java-wrapper.outputs.release_tag }}
           title: Update ast-cli-java-wrapper with ${{ steps.ast-cli-java-wrapper.outputs.release_tag }}
           body: |
@@ -155,4 +167,10 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           PR_NUMBER: ${{ steps.create_pull_request.outputs.pull-request-number }}
-        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash
+          VERIFIED: ${{ steps.create_pull_request.outputs.pull-request-commits-verified }}
+        run: |
+          if [ "$VERIFIED" = "false" ]; then
+            echo "::error::GitHub does not show the PR commits as verified, so the PR cannot be squash-merged."
+            exit 1
+          fi
+          gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash
