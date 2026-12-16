@@ -294,6 +294,7 @@ public final class DevAssistConstants {
 		public static final String SCAN_FAILED = "Scan failed";
 		public static final String REMEDIATION_FAILED = "Remediation failed";
 		public static final String UNKNOWN = "unknown";
+		public static final String ENGINE_NAME_MISSING = "Telemetry: Scan engine name is not available, sending an empty engine name";
 
 		// User action names used in log messages
 		public static final String ACTION_FIX_WITH_ASSIST = "Fix with CxOne Assist";

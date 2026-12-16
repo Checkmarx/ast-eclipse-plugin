@@ -613,9 +613,12 @@ public final class TelemetryService {
      * by the backend (matching JetBrains' naming exactly).
      */
     public static String mapScanEngineToTelemetryEngine(ScanEngine scanEngine) {
+        if (Objects.isNull(scanEngine)) {
+            CxLogger.warning(Telemetry.ENGINE_NAME_MISSING);
+            return PluginConstants.EMPTY_STRING;
+        }
         // Telemetry expects the lower-case engine name: oss, secrets, iac, asca, containers
-        ScanEngine engine = Objects.isNull(scanEngine) ? ScanEngine.OSS : scanEngine; // default fallback
-        return engine.name().toLowerCase(Locale.ROOT);
+        return scanEngine.name().toLowerCase(Locale.ROOT);
     }
 
     /**
