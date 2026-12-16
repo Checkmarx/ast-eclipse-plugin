@@ -17,6 +17,12 @@ public class WorkspaceScanService implements IWorkspaceScanService {
 
 	@Override
 	public void scanWorkspace() {
+		scanOpenProjects();
+		scanOpenEditors();
+	}
+
+	@Override
+	public void scanOpenProjects() {
 		try {
 			IProjectLifecycleListener projectListener = PluginStartup.getProjectListener();
 			if (projectListener != null) {
@@ -25,14 +31,21 @@ public class WorkspaceScanService implements IWorkspaceScanService {
 			} else {
 				CxLogger.warning(LOG_TAG + " Project lifecycle listener not initialized");
 			}
+		} catch (Exception e) {
+			CxLogger.error(LOG_TAG + " Failed to trigger workspace scan: " + e.getMessage(), e);
+		}
+	}
 
+	@Override
+	public void scanOpenEditors() {
+		try {
 			CheckmarxEditorListener editorListener = PluginStartup.getRealtimeScanListener();
 			if (editorListener != null) {
 				CxLogger.info(LOG_TAG + " Triggering rescan of open editors for real-time scanners...");
 				editorListener.rescanOpenEditors();
 			}
 		} catch (Exception e) {
-			CxLogger.error(LOG_TAG + " Failed to trigger workspace scan: " + e.getMessage(), e);
+			CxLogger.error(LOG_TAG + " Failed to trigger open editors scan: " + e.getMessage(), e);
 		}
 	}
 }
