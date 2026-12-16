@@ -34,6 +34,9 @@ public class Preferences {
     public static final String PREF_IAC_ENABLED = "scanner.iac.enabled";
     public static final String PREF_CONTAINERS_TOOL = "scanner.containers.tool";
 
+    // Dev Assist severity threshold (see SeverityThreshold); a missing or invalid value means the default (High)
+    public static final String PREF_SEVERITY_THRESHOLD = "scanner.severity.threshold";
+
     // User Preferences (preserved when features toggle) - mirrors JetBrains pattern
     public static final String USER_PREF_ASCA_ENABLED = "userPref.scanner.asca.enabled";
     public static final String USER_PREF_OSS_ENABLED = "userPref.scanner.oss.enabled";
@@ -98,6 +101,14 @@ public class Preferences {
      */
     public static boolean isAuthenticated() {
         return isCredentialsValidated();
+    }
+
+    /**
+     * Current Dev Assist severity threshold. Returns {@link SeverityThreshold#DEFAULT} (High) when
+     * nothing is stored yet or the stored value is not a known level.
+     */
+    public static SeverityThreshold getSeverityThreshold() {
+        return SeverityThreshold.fromValue(STORE.getString(PREF_SEVERITY_THRESHOLD));
     }
 
     public static void setAuthenticationSuccessHandler(IAuthenticationSuccessHandler handler) {
