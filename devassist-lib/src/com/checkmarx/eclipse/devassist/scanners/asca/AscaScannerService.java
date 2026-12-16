@@ -20,7 +20,6 @@ import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
-import com.checkmarx.eclipse.devassist.utils.EngineType;
 import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 
 /**
@@ -48,7 +47,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 	 */
 	public static ScannerConfig createConfig() {
 		return ScannerConfig.builder()
-				.engineName(EngineType.ASCA.name())
+				.engineName(ScanEngine.ASCA.name())
 				.configSection(DevAssistConstants.ASCA_REALTIME_SCANNER)
 				.activateKey(DevAssistConstants.ACTIVATE_ASCA_REALTIME_SCANNER)
 				.enabledMessage(DevAssistConstants.ASCA_REALTIME_SCANNER_START)
@@ -122,8 +121,8 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			}
 			return new AscaScanResultAdaptor(ascaScanResult, filePath, proj);
 		} catch (Exception e) {
-			CxLogger.error(LOG_TAG + " Scan failed: " + e.getMessage(), e);
-			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e, filePath);
+			CxLogger.error(LOG_TAG + " Scan failed: " + e.getMessage());
+			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e.getMessage(), filePath);
 			return null;
 		}
 	}
@@ -142,7 +141,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			IProject proj) {
 		try {
 			IgnoreManager ignoreManager = IgnoreManager.getInstance(proj);
-			if (!ignoreManager.hasIgnoredEntries(EngineType.ASCA)) {
+			if (!ignoreManager.hasIgnoredEntries(ScanEngine.ASCA)) {
 				return;
 			}
 			if (rawResults != null && rawResults.getScanDetails() != null && !rawResults.getScanDetails().isEmpty()) {
@@ -251,7 +250,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold =
 					com.checkmarx.eclipse.common.preferences.Preferences.getSeverityThreshold();
 			if (filteredResult == null
-					|| !IgnoreManager.getInstance(project).hasIgnoredEntriesBelowThreshold(EngineType.ASCA, threshold)) {
+					|| !IgnoreManager.getInstance(project).hasIgnoredEntriesBelowThreshold(ScanEngine.ASCA, threshold)) {
 				return; // no ignored entry can be hidden by the threshold: the scan result is complete
 			}
 			ignoreUpkeep.required = true;
@@ -276,8 +275,8 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 		try {
 			return scanAscaFile(filePath, true, "Eclipse", ignoreFilePath, true);
 		} catch (Exception e) {
-			CxLogger.error(LOG_TAG + " ASCA scan error: " + e.getMessage(), e);
-			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e, filePath);
+			CxLogger.error(LOG_TAG + " ASCA scan error: " + e.getMessage());
+			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e.getMessage(), filePath);
 			return null;
 		}
 	}
@@ -407,7 +406,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			CxLogger.info(LOG_TAG + " Temporary file deleted: " + path);
 
 		} catch (SecurityException e) {
-			CxLogger.error(LOG_TAG + " Security error deleting file: " + e.getMessage(), e);
+			CxLogger.error(LOG_TAG + " Security error deleting file: " + e.getMessage());
 		} catch (IOException e) {
 			CxLogger.warning(LOG_TAG + " Failed to delete temp file: " + filePath);
 		} catch (Exception e) {

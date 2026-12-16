@@ -2,6 +2,7 @@ package com.checkmarx.eclipse.devassist.telemetry;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
@@ -20,7 +21,8 @@ import com.checkmarx.eclipse.common.utils.PluginConstants;
 import com.checkmarx.eclipse.common.wrapper.CxWrapperFactory;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
 import com.checkmarx.eclipse.devassist.model.ScanIssue;
-import com.checkmarx.eclipse.devassist.utils.EngineType;
+import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
+import com.checkmarx.eclipse.devassist.utils.DevAssistConstants.Telemetry;
 
 import static java.lang.String.format;
 
@@ -33,65 +35,6 @@ import static java.lang.String.format;
  */
 public final class TelemetryService {
 
-    // AI Provider constant
-    private static final String AI_PROVIDER = "Copilot";
-
-    // Sent as the per-event agent (version goes in agentVersion). The agent name used
-    // for every other CLI call (CxConfig.agentName) is left unchanged.
-    private static final String ECLIPSE_AGENT_NAME = "Eclipse";
-
-    // Event Types
-    // Lowercase, like the VS Code plugin and the design doc's type list
-    private static final String EVENT_TYPE_CLICK = "click";
-    private static final String STATUS_RESULT_REMEDIATION_SUCCESS = "Remediation completed successfully.";
-    // click events must always carry a statusResult
-    private static final String STATUS_RESULT_VIEW_DETAILS_SUCCESS = "View details completed successfully.";
-    private static final String STATUS_RESULT_IGNORE_SUCCESS = "Ignore completed successfully.";
-    private static final String STATUS_RESULT_IGNORE_ALL_SUCCESS = "Ignore all completed successfully.";
-    private static final String EVENT_TYPE_AUTH = "authentication";
-    private static final String EVENT_TYPE_SCAN = "scan";
-
-    // Common values
-    private static final String PLUGIN_TYPE = "IDE";
-    private static final String API_VERSION = "v2";
-    // Value used by the VS Code plugin and the design doc (APIKey | OAuth)
-    private static final String AUTH_METHOD_API_KEY = "APIKey";
-    private static final String STATUS_RESULT_AUTH_SUCCESS = "Authentication successful.";
-    private static final String STATUS_RESULT_INSTALL_SUCCESS = "Plugin installed successfully.";
-    private static final String EVENT_TYPE_INSTALL = "install";
-    private static final String SUB_TYPE_INSTALL = "installation";
-    private static final String PREF_INSTALLATION_ID = Preferences.PREF_INSTALLATION_ID;
-    private static final String PREF_PENDING_INSTALL_TIMESTAMP = Preferences.PREF_PENDING_INSTALL_TIMESTAMP;
-    private static final String ATTR_LOGIN_TIMESTAMP = "loginTimestamp";
-    private static final String ATTR_INSTALLATION_ID = "installationId";
-    private static final String ATTR_INSTALLATION_TIMESTAMP = "installationTimestamp";
-    private static final String REMEDIATION_MODE = "DevAssist";
-    // Sent on every event so Analytics can tell the Checkmarx One and Dev Assist plugins apart
-    private static final String PLUGIN_NAME_DEV_ASSIST = "DevAssist";
-    private static final String STATUS_SUCCESS = "success";
-    private static final String STATUS_FAILURE = "failure";
-    private static final int MAX_STATUS_RESULT_LENGTH = 256;
-
-    // Event attribute keys
-    private static final String ATTR_PLUGIN_NAME = "pluginName";
-    private static final String ATTR_API_VERSION = "apiVersion";
-    private static final String ATTR_AUTH_METHOD = "authMethod";
-    private static final String ATTR_VULNERABILITY_ID = "vulnerabilityId";
-    private static final String ATTR_REMEDIATION_MODE = "remediationMode";
-
-    // Sub Types
-    private static final String SUB_TYPE_AUTH = "authentication";
-    // the backend expects "scantriggered" (the earlier "scantriggerd" was a typo)
-    private static final String SUB_TYPE_SCAN = "scantriggered";
-    private static final String SUB_TYPE_FIX_WITH_AI_CHAT = "fixWithAIChat";
-    private static final String SUB_TYPE_VIEW_DETAILS = "viewDetails";
-    // the backend expects "ignore", not "ignorePackage"
-    private static final String SUB_TYPE_IGNORE = "ignore";
-    private static final String SUB_TYPE_IGNORE_ALL = "ignoreAll";
-
-
-    private static final String[] SEVERITY_LABELS = { "Critical", "High", "Medium", "Low", "Info" };
-
     /**
      * All events go through one single-thread executor so they reach the CLI in the
      * order they were enqueued (the CLI creates the session id on the login event,
@@ -99,7 +42,7 @@ public final class TelemetryService {
      * blocks IDE shutdown.
      */
     private static final ExecutorService SENDER = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "cx-telemetry-sender");
+        Thread t = new Thread(r, Telemetry.SENDER_THREAD_NAME);
         t.setDaemon(true);
         return t;
     });
@@ -115,7 +58,7 @@ public final class TelemetryService {
      * @param engine          the scan engine type
      */
     public static void setUserEventDataForLogs(String eventType, String subType, String engine) {
-        send(buildClickEvent(eventType, subType, engine, null, STATUS_SUCCESS, ""));
+        send(buildClickEvent(eventType, subType, engine, null, Telemetry.STATUS_SUCCESS, PluginConstants.EMPTY_STRING));
     }
 
     /**
@@ -175,11 +118,11 @@ public final class TelemetryService {
                 .subType(subType)
                 .status(status)
                 .statusResult(statusResult)
-                .agent(ECLIPSE_AGENT_NAME)
+                .agent(PluginConstants.AGENT_NAME)
                 .agentVersion(getAgentVersion())
                 .cxPluginVersion(CxWrapperFactory.getPluginVersion())
-                .pluginType(PLUGIN_TYPE)
-                .eventAttribute(ATTR_PLUGIN_NAME, PLUGIN_NAME_DEV_ASSIST);
+                .pluginType(Telemetry.PLUGIN_TYPE)
+                .eventAttribute(Telemetry.ATTR_PLUGIN_NAME, DevAssistConstants.DEV_ASSIST);
     }
 
     /**
@@ -203,40 +146,40 @@ public final class TelemetryService {
      */
     public static TelemetryEvent buildClickEvent(String eventType, String subType, String engine,
             String vulnerabilityId, String status, String statusResult, String repoUrl, int totalCount) {
-        boolean remediation = SUB_TYPE_FIX_WITH_AI_CHAT.equals(subType);
+        boolean remediation = Telemetry.SUB_TYPE_FIX_WITH_AI_CHAT.equals(subType);
         String result = statusResult;
-        if (STATUS_SUCCESS.equals(status) && (statusResult == null || statusResult.isEmpty())) {
+        if (Telemetry.STATUS_SUCCESS.equals(status) && (statusResult == null || statusResult.isEmpty())) {
             result = defaultClickStatusResult(subType);
         }
         TelemetryEvent.TelemetryEventBuilder builder = baseEvent(eventType, subType, status, result)
-                .aiProvider(AI_PROVIDER)
+                .aiProvider(Telemetry.AI_PROVIDER)
                 .engine(engine)
                 .totalCount(totalCount)
                 .repoUrl(repoUrl);
         if (remediation) {
-            builder.eventAttribute(ATTR_REMEDIATION_MODE, REMEDIATION_MODE);
+            builder.eventAttribute(Telemetry.ATTR_REMEDIATION_MODE, DevAssistConstants.DEV_ASSIST);
         }
         // vulnerabilityId is sent on every click event, not only fixWithAIChat
         if (vulnerabilityId != null && !vulnerabilityId.trim().isEmpty()) {
-            builder.eventAttribute(ATTR_VULNERABILITY_ID, vulnerabilityId.trim());
+            builder.eventAttribute(Telemetry.ATTR_VULNERABILITY_ID, vulnerabilityId.trim());
         }
         return builder.build();
     }
 
     private static String defaultClickStatusResult(String subType) {
-        if (SUB_TYPE_FIX_WITH_AI_CHAT.equals(subType)) {
-            return STATUS_RESULT_REMEDIATION_SUCCESS;
+        if (Telemetry.SUB_TYPE_FIX_WITH_AI_CHAT.equals(subType)) {
+            return Telemetry.STATUS_RESULT_REMEDIATION_SUCCESS;
         }
-        if (SUB_TYPE_VIEW_DETAILS.equals(subType)) {
-            return STATUS_RESULT_VIEW_DETAILS_SUCCESS;
+        if (Telemetry.SUB_TYPE_VIEW_DETAILS.equals(subType)) {
+            return Telemetry.STATUS_RESULT_VIEW_DETAILS_SUCCESS;
         }
-        if (SUB_TYPE_IGNORE.equals(subType)) {
-            return STATUS_RESULT_IGNORE_SUCCESS;
+        if (Telemetry.SUB_TYPE_IGNORE.equals(subType)) {
+            return Telemetry.STATUS_RESULT_IGNORE_SUCCESS;
         }
-        if (SUB_TYPE_IGNORE_ALL.equals(subType)) {
-            return STATUS_RESULT_IGNORE_ALL_SUCCESS;
+        if (Telemetry.SUB_TYPE_IGNORE_ALL.equals(subType)) {
+            return Telemetry.STATUS_RESULT_IGNORE_ALL_SUCCESS;
         }
-        return "";
+        return PluginConstants.EMPTY_STRING;
     }
 
     /**
@@ -244,18 +187,18 @@ public final class TelemetryService {
      * {@code loginTimestamp} is the time of the login (ISO-8601 UTC), like the VS Code plugin.
      */
     public static TelemetryEvent buildLoginEvent(boolean success, String failureReason) {
-        return baseEvent(EVENT_TYPE_AUTH, SUB_TYPE_AUTH, success ? STATUS_SUCCESS : STATUS_FAILURE,
-                success ? STATUS_RESULT_AUTH_SUCCESS : failureStatusResult("Authentication failed", failureReason))
-                .eventAttribute(ATTR_AUTH_METHOD, AUTH_METHOD_API_KEY)
-                .eventAttribute(ATTR_LOGIN_TIMESTAMP, Instant.now().toString())
+        return baseEvent(Telemetry.EVENT_TYPE_AUTH, Telemetry.SUB_TYPE_AUTH, success ? Telemetry.STATUS_SUCCESS : Telemetry.STATUS_FAILURE,
+                success ? Telemetry.STATUS_RESULT_AUTH_SUCCESS : failureStatusResult(Telemetry.AUTH_FAILED, failureReason))
+                .eventAttribute(Telemetry.ATTR_AUTH_METHOD, Telemetry.AUTH_METHOD_API_KEY)
+                .eventAttribute(Telemetry.ATTR_LOGIN_TIMESTAMP, Instant.now().toString())
                 .build();
     }
 
     /** Builds the install event; {@code installationTimestamp} is when the plugin was first installed. */
     public static TelemetryEvent buildInstallEvent(String installationId, String installationTimestamp) {
-        return baseEvent(EVENT_TYPE_INSTALL, SUB_TYPE_INSTALL, STATUS_SUCCESS, STATUS_RESULT_INSTALL_SUCCESS)
-                .eventAttribute(ATTR_INSTALLATION_ID, installationId)
-                .eventAttribute(ATTR_INSTALLATION_TIMESTAMP, installationTimestamp)
+        return baseEvent(Telemetry.EVENT_TYPE_INSTALL, Telemetry.SUB_TYPE_INSTALL, Telemetry.STATUS_SUCCESS, Telemetry.STATUS_RESULT_INSTALL_SUCCESS)
+                .eventAttribute(Telemetry.ATTR_INSTALLATION_ID, installationId)
+                .eventAttribute(Telemetry.ATTR_INSTALLATION_TIMESTAMP, installationTimestamp)
                 .build();
     }
 
@@ -278,18 +221,18 @@ public final class TelemetryService {
             return;
         }
         try {
-            String id = Preferences.STORE.getString(PREF_INSTALLATION_ID);
+            String id = Preferences.STORE.getString(Preferences.PREF_INSTALLATION_ID);
             if (id != null && !id.trim().isEmpty()) {
                 return;
             }
             String apiKey = Preferences.getApiKey();
             boolean freshInstall = !Preferences.isAuthenticated() && (apiKey == null || apiKey.trim().isEmpty());
-            String newId = "eclipse-" + UUID.randomUUID();
+            String newId = Telemetry.INSTALLATION_ID_PREFIX + UUID.randomUUID();
             String timestamp = Instant.now().toString();
             runOnUiThread(() -> {
-                Preferences.STORE.setValue(PREF_INSTALLATION_ID, newId);
+                Preferences.STORE.setValue(Preferences.PREF_INSTALLATION_ID, newId);
                 if (freshInstall) {
-                    Preferences.STORE.setValue(PREF_PENDING_INSTALL_TIMESTAMP, timestamp);
+                    Preferences.STORE.setValue(Preferences.PREF_PENDING_INSTALL_TIMESTAMP, timestamp);
                 }
                 savePreferences();
             });
@@ -310,15 +253,15 @@ public final class TelemetryService {
             if (installEventSent) {
                 return;
             }
-            String timestamp = Preferences.STORE.getString(PREF_PENDING_INSTALL_TIMESTAMP);
-            String id = Preferences.STORE.getString(PREF_INSTALLATION_ID);
+            String timestamp = Preferences.STORE.getString(Preferences.PREF_PENDING_INSTALL_TIMESTAMP);
+            String id = Preferences.STORE.getString(Preferences.PREF_INSTALLATION_ID);
             if (timestamp == null || timestamp.trim().isEmpty() || id == null || id.trim().isEmpty()) {
                 return;
             }
             CxWrapperFactory.build().telemetryAIEvent(buildInstallEvent(id, timestamp));
             installEventSent = true;
             runOnUiThread(() -> {
-                Preferences.STORE.setValue(PREF_PENDING_INSTALL_TIMESTAMP, "");
+                Preferences.STORE.setValue(Preferences.PREF_PENDING_INSTALL_TIMESTAMP, PluginConstants.EMPTY_STRING);
                 savePreferences();
             });
         } catch (Exception e) {
@@ -362,7 +305,7 @@ public final class TelemetryService {
 
     /** Same as above, with the repository URL of the scanned file (may be null). */
     public static TelemetryEvent buildScanEvent(String engine, List<String> severities, String repoUrl) {
-        int[] counts = new int[SEVERITY_LABELS.length];
+        int[] counts = new int[Telemetry.SEVERITY_LABELS.size()];
         if (severities != null) {
             for (String severity : severities) {
                 int index = severityIndex(severity);
@@ -373,19 +316,19 @@ public final class TelemetryService {
         }
         int total = 0;
         StringBuilder statusResult = new StringBuilder();
-        for (int i = 0; i < SEVERITY_LABELS.length; i++) {
+        for (int i = 0; i < Telemetry.SEVERITY_LABELS.size(); i++) {
             total += counts[i];
             if (i > 0) {
                 statusResult.append(", ");
             }
-            statusResult.append(SEVERITY_LABELS[i]).append('=').append(counts[i]);
+            statusResult.append(Telemetry.SEVERITY_LABELS.get(i)).append('=').append(counts[i]);
         }
-        return baseEvent(EVENT_TYPE_SCAN, SUB_TYPE_SCAN, STATUS_SUCCESS, statusResult.toString())
+        return baseEvent(Telemetry.EVENT_TYPE_SCAN, Telemetry.SUB_TYPE_SCAN, Telemetry.STATUS_SUCCESS, statusResult.toString())
                 .engine(engine)
                 .totalCount(total)
                 .repoUrl(repoUrl)
-                .apiVersion(API_VERSION)
-                .eventAttribute(ATTR_API_VERSION, API_VERSION)
+                .apiVersion(Telemetry.API_VERSION)
+                .eventAttribute(Telemetry.ATTR_API_VERSION, Telemetry.API_VERSION)
                 .build();
     }
 
@@ -396,21 +339,21 @@ public final class TelemetryService {
 
     /** Same as above, with the repository URL of the scanned file (may be null). */
     public static TelemetryEvent buildScanFailureEvent(String engine, String failureReason, String repoUrl) {
-        return baseEvent(EVENT_TYPE_SCAN, SUB_TYPE_SCAN, STATUS_FAILURE,
-                failureStatusResult("Scan failed", failureReason))
+        return baseEvent(Telemetry.EVENT_TYPE_SCAN, Telemetry.SUB_TYPE_SCAN, Telemetry.STATUS_FAILURE,
+                failureStatusResult(Telemetry.SCAN_FAILED, failureReason))
                 .engine(engine)
                 .repoUrl(repoUrl)
-                .apiVersion(API_VERSION)
-                .eventAttribute(ATTR_API_VERSION, API_VERSION)
+                .apiVersion(Telemetry.API_VERSION)
+                .eventAttribute(Telemetry.ATTR_API_VERSION, Telemetry.API_VERSION)
                 .build();
     }
 
     /**
-     * Maps a finding severity to an index in {@link #SEVERITY_LABELS}. Malicious
+     * Maps a finding severity to an index in {@link Telemetry#SEVERITY_LABELS}. Malicious
      * counts as Critical, anything unrecognised as Info, and "OK" is not a finding.
      */
     private static int severityIndex(String severity) {
-        String raw = severity == null ? "unknown" : severity.trim().toLowerCase();
+        String raw = severity == null ? Telemetry.UNKNOWN : severity.trim().toLowerCase();
         switch (raw) {
             case "critical":
             case "malicious":
@@ -429,7 +372,7 @@ public final class TelemetryService {
     }
 
     private static String failureStatusResult(String prefix, String reason) {
-        return prefix + ". Reason: " + sanitize(reason == null || reason.trim().isEmpty() ? "unknown" : reason)
+        return prefix + ". Reason: " + sanitize(reason == null || reason.trim().isEmpty() ? Telemetry.UNKNOWN : reason)
                 + ", Error Code: N/A";
     }
 
@@ -439,7 +382,7 @@ public final class TelemetryService {
      */
     public static String sanitize(String text) {
         if (text == null) {
-            return "";
+            return PluginConstants.EMPTY_STRING;
         }
         String result = text
                 .replaceAll("(?i)([a-z][a-z0-9+.-]*://)[^\\s/@]+@", "$1***@")
@@ -449,7 +392,7 @@ public final class TelemetryService {
                 .replaceAll("[A-Za-z0-9_\\-+/]{32,}={0,2}", "***")
                 .replaceAll("\\s+", " ")
                 .trim();
-        return result.length() > MAX_STATUS_RESULT_LENGTH ? result.substring(0, MAX_STATUS_RESULT_LENGTH) : result;
+        return result.length() > Telemetry.MAX_STATUS_RESULT_LENGTH ? result.substring(0, Telemetry.MAX_STATUS_RESULT_LENGTH) : result;
     }
 
     /**
@@ -501,7 +444,7 @@ public final class TelemetryService {
     /** Reason reported for a failed scan: the exception message, or its class name when blank. */
     public static String scanFailureReason(Throwable error) {
         if (error == null) {
-            return "unknown";
+            return Telemetry.UNKNOWN;
         }
         String message = error.getMessage();
         return message == null || message.trim().isEmpty() ? error.getClass().getSimpleName() : message;
@@ -541,7 +484,7 @@ public final class TelemetryService {
      * when no CVE is reported).
      */
     public static String vulnerabilityIdOf(ScanIssue issue) {
-        String title = issue.getTitle() == null ? "" : issue.getTitle();
+        String title = issue.getTitle() == null ? PluginConstants.EMPTY_STRING : issue.getTitle();
         ScanEngine engine = issue.getScanEngine();
         if (engine == null) {
             return title;
@@ -607,8 +550,8 @@ public final class TelemetryService {
 
         String engine = mapScanEngineToTelemetryEngine(scanIssue.getScanEngine());
 
-        send(buildClickEvent(EVENT_TYPE_CLICK, actionSubType, engine, vulnerabilityIdOf(scanIssue),
-                STATUS_SUCCESS, "", GitRemoteResolver.resolve(scanIssue.getFilePath()), totalCount));
+        send(buildClickEvent(Telemetry.EVENT_TYPE_CLICK, actionSubType, engine, vulnerabilityIdOf(scanIssue),
+                Telemetry.STATUS_SUCCESS, PluginConstants.EMPTY_STRING, GitRemoteResolver.resolve(scanIssue.getFilePath()), totalCount));
     }
 
     /**
@@ -617,7 +560,7 @@ public final class TelemetryService {
      * @param scanIssue the scan issue being acted upon
      */
     public static void logFixWithCxOneAssistAction(ScanIssue scanIssue) {
-        logUserAction(scanIssue, SUB_TYPE_FIX_WITH_AI_CHAT, "Fix with CxOne Assist");
+        logUserAction(scanIssue, Telemetry.SUB_TYPE_FIX_WITH_AI_CHAT, Telemetry.ACTION_FIX_WITH_ASSIST);
     }
 
     /**
@@ -631,9 +574,9 @@ public final class TelemetryService {
             CxLogger.warning("Telemetry: Cannot log Fix with CxOne Assist failure - scan issue is null");
             return;
         }
-        send(buildClickEvent(EVENT_TYPE_CLICK, SUB_TYPE_FIX_WITH_AI_CHAT,
+        send(buildClickEvent(Telemetry.EVENT_TYPE_CLICK, Telemetry.SUB_TYPE_FIX_WITH_AI_CHAT,
                 mapScanEngineToTelemetryEngine(scanIssue.getScanEngine()),
-                vulnerabilityIdOf(scanIssue), STATUS_FAILURE, failureStatusResult("Remediation failed", failureReason),
+                vulnerabilityIdOf(scanIssue), Telemetry.STATUS_FAILURE, failureStatusResult(Telemetry.REMEDIATION_FAILED, failureReason),
                 GitRemoteResolver.resolve(scanIssue.getFilePath())));
     }
 
@@ -643,7 +586,7 @@ public final class TelemetryService {
      * @param scanIssue the scan issue being acted upon
      */
     public static void logViewDetailsAction(ScanIssue scanIssue) {
-        logUserAction(scanIssue, SUB_TYPE_VIEW_DETAILS, "View Details");
+        logUserAction(scanIssue, Telemetry.SUB_TYPE_VIEW_DETAILS, Telemetry.ACTION_VIEW_DETAILS);
     }
 
     /**
@@ -652,7 +595,7 @@ public final class TelemetryService {
      * @param scanIssue the scan issue being acted upon
      */
     public static void logIgnorePackageAction(ScanIssue scanIssue) {
-        logUserAction(scanIssue, SUB_TYPE_IGNORE, "Ignore Package");
+        logUserAction(scanIssue, Telemetry.SUB_TYPE_IGNORE, Telemetry.ACTION_IGNORE_PACKAGE);
     }
 
     /**
@@ -662,7 +605,7 @@ public final class TelemetryService {
      * @param ignoredCount number of vulnerabilities that were ignored, sent as {@code totalCount}
      */
     public static void logIgnoreAllAction(ScanIssue scanIssue, int ignoredCount) {
-        logUserAction(scanIssue, SUB_TYPE_IGNORE_ALL, "Ignore All", Math.max(ignoredCount, 1));
+        logUserAction(scanIssue, Telemetry.SUB_TYPE_IGNORE_ALL, Telemetry.ACTION_IGNORE_ALL, Math.max(ignoredCount, 1));
     }
 
     /**
@@ -670,14 +613,9 @@ public final class TelemetryService {
      * by the backend (matching JetBrains' naming exactly).
      */
     public static String mapScanEngineToTelemetryEngine(ScanEngine scanEngine) {
-        if (Objects.isNull(scanEngine)) {
-            return EngineType.OSS.toTelemetryName(); // default fallback
-        }
-        try {
-            return EngineType.valueOf(scanEngine.name()).toTelemetryName();
-        } catch (IllegalArgumentException e) {
-            return EngineType.OSS.toTelemetryName(); // default fallback
-        }
+        // Telemetry expects the lower-case engine name: oss, secrets, iac, asca, containers
+        ScanEngine engine = Objects.isNull(scanEngine) ? ScanEngine.OSS : scanEngine; // default fallback
+        return engine.name().toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -685,12 +623,12 @@ public final class TelemetryService {
      */
     private static String getAgentVersion() {
         try {
-            if (Platform.getBundle("org.eclipse.platform") != null) {
-                return Platform.getBundle("org.eclipse.platform").getVersion().toString();
+            if (Platform.getBundle(Telemetry.ECLIPSE_PLATFORM_BUNDLE) != null) {
+                return Platform.getBundle(Telemetry.ECLIPSE_PLATFORM_BUNDLE).getVersion().toString();
             }
         } catch (Exception e) {
             CxLogger.warning("Telemetry: Could not determine Eclipse platform version - " + e.getMessage());
         }
-        return "";
+        return PluginConstants.EMPTY_STRING;
     }
 }

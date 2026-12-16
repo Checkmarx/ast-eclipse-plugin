@@ -2,6 +2,8 @@ package com.checkmarx.eclipse.devassist.utils;
 
 import java.util.List;
 
+import com.checkmarx.eclipse.devassist.backend.Constants;
+
 /**
  * The DevAssistConstants class defines a collection of constant values
  * related to real-time scanning functionalities, including support for
@@ -12,6 +14,9 @@ public final class DevAssistConstants {
 	private DevAssistConstants() {
 		throw new UnsupportedOperationException("Cannot instantiate DevAssistConstants class");
 	}
+
+	// Product name shown in the UI and sent in telemetry (plugin name, remediation mode)
+	public static final String DEV_ASSIST = "DevAssist";
 
 	// Tab Name Constants
 	public static final String DEVASSIST_TAB = "Checkmarx One Assist Findings";
@@ -222,6 +227,84 @@ public final class DevAssistConstants {
 
 		// DEVASSIST PLUGIN ICONS
 		public static final String DEVASSIST_BADGE_PNG = "/icons/tooltip/devassist_badge.png";
+	}
+
+	/**
+	 * Constants for the Dev Assist analytics (telemetry) events.
+	 */
+	public static final class Telemetry {
+
+		private Telemetry() {
+			throw new UnsupportedOperationException("Cannot instantiate Telemetry class");
+		}
+
+		// AI Provider constant
+		public static final String AI_PROVIDER = "Copilot";
+
+		// Event Types
+		// Lowercase, like the VS Code plugin and the design doc's type list
+		public static final String EVENT_TYPE_CLICK = "click";
+		public static final String STATUS_RESULT_REMEDIATION_SUCCESS = "Remediation completed successfully.";
+		// click events must always carry a statusResult
+		public static final String STATUS_RESULT_VIEW_DETAILS_SUCCESS = "View details completed successfully.";
+		public static final String STATUS_RESULT_IGNORE_SUCCESS = "Ignore completed successfully.";
+		public static final String STATUS_RESULT_IGNORE_ALL_SUCCESS = "Ignore all completed successfully.";
+		public static final String EVENT_TYPE_AUTH = "authentication";
+		public static final String EVENT_TYPE_SCAN = "scan";
+
+		// Common values
+		public static final String PLUGIN_TYPE = "IDE";
+		public static final String API_VERSION = "v2";
+		// Value used by the VS Code plugin and the design doc (APIKey | OAuth)
+		public static final String AUTH_METHOD_API_KEY = "APIKey";
+		public static final String STATUS_RESULT_AUTH_SUCCESS = "Authentication successful.";
+		public static final String STATUS_RESULT_INSTALL_SUCCESS = "Plugin installed successfully.";
+		public static final String EVENT_TYPE_INSTALL = "install";
+		public static final String SUB_TYPE_INSTALL = "installation";
+		public static final String ATTR_LOGIN_TIMESTAMP = "loginTimestamp";
+		public static final String ATTR_INSTALLATION_ID = "installationId";
+		public static final String ATTR_INSTALLATION_TIMESTAMP = "installationTimestamp";
+		public static final String STATUS_SUCCESS = "success";
+		public static final String STATUS_FAILURE = "failure";
+		public static final int MAX_STATUS_RESULT_LENGTH = 256;
+
+		// Event attribute keys
+		public static final String ATTR_PLUGIN_NAME = "pluginName";
+		public static final String ATTR_API_VERSION = "apiVersion";
+		public static final String ATTR_AUTH_METHOD = "authMethod";
+		public static final String ATTR_VULNERABILITY_ID = "vulnerabilityId";
+		public static final String ATTR_REMEDIATION_MODE = "remediationMode";
+
+		// Sub Types
+		public static final String SUB_TYPE_AUTH = "authentication";
+		// the backend expects "scantriggered" (the earlier "scantriggerd" was a typo)
+		public static final String SUB_TYPE_SCAN = "scantriggered";
+		public static final String SUB_TYPE_FIX_WITH_AI_CHAT = "fixWithAIChat";
+		public static final String SUB_TYPE_VIEW_DETAILS = "viewDetails";
+		// the backend expects "ignore", not "ignorePackage"
+		public static final String SUB_TYPE_IGNORE = "ignore";
+		public static final String SUB_TYPE_IGNORE_ALL = "ignoreAll";
+
+		// Severity names reported in scan events, in report order
+		public static final List<String> SEVERITY_LABELS = List.of(Constants.CRITICAL_SEVERITY, Constants.HIGH_SEVERITY,
+				Constants.MEDIUM_SEVERITY, Constants.LOW_SEVERITY, Constants.INFO_SEVERITY);
+
+		// Failure status prefixes
+		public static final String AUTH_FAILED = "Authentication failed";
+		public static final String SCAN_FAILED = "Scan failed";
+		public static final String REMEDIATION_FAILED = "Remediation failed";
+		public static final String UNKNOWN = "unknown";
+
+		// User action names used in log messages
+		public static final String ACTION_FIX_WITH_ASSIST = "Fix with CxOne Assist";
+		public static final String ACTION_VIEW_DETAILS = "View Details";
+		public static final String ACTION_IGNORE_PACKAGE = "Ignore Package";
+		public static final String ACTION_IGNORE_ALL = "Ignore All";
+
+		// Misc
+		public static final String INSTALLATION_ID_PREFIX = "eclipse-";
+		public static final String SENDER_THREAD_NAME = "cx-telemetry-sender";
+		public static final String ECLIPSE_PLATFORM_BUNDLE = "org.eclipse.platform";
 	}
 
 }

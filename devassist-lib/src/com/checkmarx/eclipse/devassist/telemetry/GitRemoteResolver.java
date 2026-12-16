@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import com.checkmarx.eclipse.common.utils.CxLogger;
+
 /**
  * Finds the git remote URL of the repository that contains a file, for the
  * {@code repoUrl} telemetry field (scan and remediation events). Reads
@@ -38,7 +40,8 @@ public final class GitRemoteResolver {
                 dir = dir.getParent();
             }
         } catch (IOException | RuntimeException e) {
-            // best effort only
+            // best effort only: telemetry must never fail the caller, but record why the repo URL is missing
+            CxLogger.warning("Telemetry: Could not resolve git remote URL - " + e.getMessage());
         }
         return null;
     }

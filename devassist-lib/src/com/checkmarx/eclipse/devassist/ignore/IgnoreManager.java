@@ -10,11 +10,11 @@ import java.util.*;
 
 import com.checkmarx.eclipse.devassist.backend.DevAssistScanStateHolder;
 import com.checkmarx.eclipse.devassist.common.ScanResult;
+import com.checkmarx.eclipse.devassist.model.ScanEngine;
 import com.checkmarx.eclipse.devassist.model.ScanIssue;
 import com.checkmarx.eclipse.devassist.model.Vulnerability;
 import com.checkmarx.eclipse.devassist.problems.ProblemHolderService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
-import com.checkmarx.eclipse.devassist.utils.EngineType;
 
 import static com.checkmarx.eclipse.devassist.utils.DevAssistConstants.QUICK_FIX;
 import static java.lang.String.format;
@@ -363,7 +363,7 @@ public final class IgnoreManager {
         if (issue == null) {
             return false;
         }
-        if (issue.getScanEngine() == com.checkmarx.eclipse.devassist.model.ScanEngine.ASCA) {
+        if (issue.getScanEngine() == ScanEngine.ASCA) {
             // ASCA's ignore key intentionally omits the line number (see
             // createJsonKeyForIgnoreEntry) so one key can cover several distinct occurrences
             // of the same rule in one file, each tracked independently by problematicLine in
@@ -518,11 +518,8 @@ public final class IgnoreManager {
         if (issue == null) {
             return entry;
         }
-        // Convert model.ScanEngine to utils.EngineType
-        com.checkmarx.eclipse.devassist.model.ScanEngine modelEngine = issue.getScanEngine();
-        EngineType engine = null;
-        if (modelEngine != null) {
-            engine = EngineType.valueOf(modelEngine.toString());
+        ScanEngine engine = issue.getScanEngine();
+        if (engine != null) {
             entry.type = engine;
         }
 
@@ -532,8 +529,8 @@ public final class IgnoreManager {
         // group and across every line flagged by the same rule - keying/describing the ignore
         // entry off them would ignore the whole group/rule instead of just the clicked
         // occurrence. Resolve the specific Vulnerability the user clicked instead.
-        Vulnerability vulnerability = (engine == EngineType.ASCA
-                || engine == EngineType.IAC)
+        Vulnerability vulnerability = (engine == ScanEngine.ASCA
+                || engine == ScanEngine.IAC)
                 ? resolveVulnerability(issue, clickId) : null;
 
         String problematicLine = "";
@@ -551,7 +548,7 @@ public final class IgnoreManager {
             entry.description = issue.getDescription();
             entry.ruleId = issue.getRuleId();
             entry.similarityId = issue.getSimilarityId();
-            if (engine == EngineType.CONTAINERS) {
+            if (engine == ScanEngine.CONTAINERS) {
                 entry.packageName = issue.getTitle() + ":" + issue.getImageTag();
                 entry.imageName = issue.getTitle();
                 entry.imageTag = issue.getImageTag();
@@ -610,8 +607,7 @@ public final class IgnoreManager {
     public String createJsonKeyForIgnoreEntry(ScanIssue issue, String clickId) {
         if (issue == null || issue.getScanEngine() == null) return "";
         String relativePath = ignoreFileManager.normalizePath(issue.getFilePath());
-        EngineType engine =
-                EngineType.valueOf(issue.getScanEngine().toString());
+        ScanEngine engine = issue.getScanEngine();
         switch (engine) {
             case OSS:
                 return formatJsonKeyForIgnoreEntry(engine, issue.getPackageManager(), issue.getTitle(), issue.getPackageVersion());
@@ -656,7 +652,7 @@ public final class IgnoreManager {
         String issueProblematicLine = vulnerability.getProblematicLine();
         String vulnTitle = vulnerability.getTitle();
         for (IgnoreEntry entry : ignoreEntries) {
-            if (entry.getType() != EngineType.ASCA) {
+            if (entry.getType() != ScanEngine.ASCA) {
                 continue;
             }
             // Match by rule name: the ignore entry's packageName must match the vulnerability's title (rule name)
@@ -687,7 +683,7 @@ public final class IgnoreManager {
      * @return {@code true} if there are any ignored entries for the specified scan engine,
      * {@code false} otherwise
      */
-    public boolean hasIgnoredEntries(EngineType scanEngine) {
+    public boolean hasIgnoredEntries(ScanEngine scanEngine) {
         return ignoreFileManager.getIgnoreData().values().stream()
                 .anyMatch(entry -> entry.getType() == scanEngine);
     }
@@ -696,7 +692,7 @@ public final class IgnoreManager {
      * Whether any ignored entry of the given engine has a severity that the threshold filters out of scan results.
      * Only then does a threshold-filtered scan hide a finding that ignore upkeep needs to see.
      */
-    public boolean hasIgnoredEntriesBelowThreshold(EngineType scanEngine,
+    public boolean hasIgnoredEntriesBelowThreshold(ScanEngine scanEngine,
             com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold) {
         return ignoreFileManager.getIgnoreData().values().stream()
                 .anyMatch(entry -> entry.getType() == scanEngine && !threshold.includes(entry.getSeverity()));
@@ -712,8 +708,8 @@ public final class IgnoreManager {
      */
     private List<String> createIgnoreKeysForScanIssue(ScanIssue scanIssue) {
         List<String> keys = new ArrayList<>();
-        if (scanIssue.getScanEngine() == com.checkmarx.eclipse.devassist.model.ScanEngine.IAC
-                || scanIssue.getScanEngine() == com.checkmarx.eclipse.devassist.model.ScanEngine.ASCA) {
+        if (scanIssue.getScanEngine() == ScanEngine.IAC
+                || scanIssue.getScanEngine() == ScanEngine.ASCA) {
             // IAC / ASCA - build key for EACH vulnerability
             if (scanIssue.getVulnerabilities() == null || scanIssue.getVulnerabilities().isEmpty()) {
                 return keys;
@@ -755,13 +751,11 @@ public final class IgnoreManager {
             CxLogger.info(String.format("RTS-Ignore: No issues found in scan results for file: %s", filePath));
             return;
         }
-        com.checkmarx.eclipse.devassist.model.ScanEngine modelScanEngine = allIssuesForFile.get(0).getScanEngine();
-        if (modelScanEngine == null) {
+        ScanEngine scanEngineType = allIssuesForFile.get(0).getScanEngine();
+        if (scanEngineType == null) {
             CxLogger.info(String.format("RTS-Ignore: Scan engine type is null for file: %s", filePath));
             return;
         }
-        EngineType scanEngineType =
-                EngineType.valueOf(modelScanEngine.toString());
 
         boolean hasChanges = false;
         List<String> keysToRemove = new ArrayList<>();
@@ -879,7 +873,7 @@ public final class IgnoreManager {
         List<String> keysToRemove = new ArrayList<>();
         for (Map.Entry<String, IgnoreEntry> mapEntry : ignoreFileManager.getIgnoreData().entrySet()) {
             IgnoreEntry ignoreEntry = mapEntry.getValue();
-            if (ignoreEntry.getType() != EngineType.ASCA) {
+            if (ignoreEntry.getType() != ScanEngine.ASCA) {
                 continue; // Only process ASCA entries
             }
             List<IgnoreEntry.FileReference> fileRefs = ignoreEntry.getFiles();
@@ -947,7 +941,7 @@ public final class IgnoreManager {
         boolean removed = false;
         for (Map.Entry<String, IgnoreEntry> mapEntry : ignoreFileManager.getIgnoreData().entrySet()) {
             IgnoreEntry ignoreEntry = mapEntry.getValue();
-            if (ignoreEntry.getType() != EngineType.ASCA) {
+            if (ignoreEntry.getType() != ScanEngine.ASCA) {
                 continue;
             }
             List<IgnoreEntry.FileReference> fileRefs = ignoreEntry.getFiles();
@@ -966,9 +960,9 @@ public final class IgnoreManager {
         }
     }
 
-    private String formatJsonKeyForIgnoreEntry(EngineType scanEngine,
+    private String formatJsonKeyForIgnoreEntry(ScanEngine scanEngine,
                                                 String title, String secondary, String path) {
-        if (scanEngine == EngineType.CONTAINERS) {
+        if (scanEngine == ScanEngine.CONTAINERS) {
             return format("%s:%s:%s", scanEngine, title, secondary);
         } else {
             return format("%s:%s:%s:%s", scanEngine, title, secondary, path);

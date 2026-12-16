@@ -1,6 +1,6 @@
 package com.checkmarx.eclipse.devassist.ignore;
 
-import com.checkmarx.eclipse.devassist.utils.EngineType;
+import com.checkmarx.eclipse.devassist.model.ScanEngine;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 
@@ -12,7 +12,7 @@ import java.util.List;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public final class IgnoreEntry {
     public List<FileReference> files = new ArrayList<>();
-    public EngineType type; // or enum
+    public ScanEngine type; // or enum
     public String similarityId;
     public String packageManager;
     public String packageName;
@@ -43,13 +43,13 @@ public final class IgnoreEntry {
 
 
 
-	public EngineType getType() {
+	public ScanEngine getType() {
 		return type;
 	}
 
 
 
-	public void setType(EngineType type) {
+	public void setType(ScanEngine type) {
 		this.type = type;
 	}
 

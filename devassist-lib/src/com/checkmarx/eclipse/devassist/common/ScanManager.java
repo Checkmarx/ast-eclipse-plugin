@@ -167,8 +167,8 @@ public class ScanManager {
 						reportScanTelemetry(scanner, scannerResults, filePath);
 					}
 				} catch (Exception e) {
-					e.printStackTrace();
-					reportScanFailureTelemetry(scanner, e, filePath);
+					CxLogger.error(LOG_TAG + " Scan failed for " + filePath + ": " + e.getMessage());
+					reportScanFailureTelemetry(scanner, e.getMessage(), filePath);
 				}
 			}
 
@@ -221,11 +221,11 @@ public class ScanManager {
 		}
 	}
 
-	private static void reportScanFailureTelemetry(ScannerService<?> scanner, Exception failure, String filePath) {
+	private static void reportScanFailureTelemetry(ScannerService<?> scanner, String failureReason, String filePath) {
 		try {
 			ScanEngine engine = engineOf(scanner);
 			if (engine != null) {
-				TelemetryService.logScanFailureEvent(engine, failure, filePath);
+				TelemetryService.logScanFailureEvent(engine, failureReason, filePath);
 			}
 		} catch (Exception e) {
 			CxLogger.warning(LOG_TAG + " Scan telemetry failed: " + e.getMessage());
