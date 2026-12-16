@@ -128,17 +128,24 @@ class TelemetryServiceTest {
     }
 
     @Test
-    void gitRemoteResolverReadsOriginAndStripsCredentials(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
-            throws java.io.IOException {
-        java.nio.file.Path git = java.nio.file.Files.createDirectories(dir.resolve(".git"));
-        java.nio.file.Files.write(git.resolve("config"), Arrays.asList("[core]", "	bare = false",
-                "[remote \"upstream\"]", "	url = https://github.com/other/repo.git",
-                "[remote \"origin\"]", "	url = https://user:tok@github.com/org/repo.git"));
-        java.nio.file.Path file = java.nio.file.Files.createDirectories(dir.resolve("src")).resolve("a.java");
+    void gitRemoteResolverReadsOriginAndStripsCredentials() throws java.io.IOException {
+        // Plain temp dir instead of @TempDir: the Tycho test runtime has no TempDir ParameterResolver.
+        java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("cx-telemetry-test");
+        try {
+            java.nio.file.Path git = java.nio.file.Files.createDirectories(dir.resolve(".git"));
+            java.nio.file.Files.write(git.resolve("config"), Arrays.asList("[core]", "	bare = false",
+                    "[remote \"upstream\"]", "	url = https://github.com/other/repo.git",
+                    "[remote \"origin\"]", "	url = https://user:tok@github.com/org/repo.git"));
+            java.nio.file.Path file = java.nio.file.Files.createDirectories(dir.resolve("src")).resolve("a.java");
 
-        assertEquals("https://github.com/org/repo",
-                com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver.resolve(file.toString()));
-        assertNull(com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver.resolve(null));
+            assertEquals("https://github.com/org/repo",
+                    com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver.resolve(file.toString()));
+            assertNull(com.checkmarx.eclipse.devassist.telemetry.GitRemoteResolver.resolve(null));
+        } finally {
+            try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(dir)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            }
+        }
     }
 
     @Test
