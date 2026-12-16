@@ -67,14 +67,14 @@ class TelemetryServiceTest {
 
     @Test
     void scanEventCountsSeveritiesWithoutSeparateSeverity() {
-        TelemetryEvent event = TelemetryService.buildScanEvent("Oss",
+        TelemetryEvent event = TelemetryService.buildScanEvent("oss",
                 Arrays.asList("High", "High", "Medium", "Malicious", "Unknown", "OK", null));
 
         assertCommonFields(event);
         assertEquals("scan", event.getEventType());
         assertEquals("scantriggered", event.getSubType());
         assertEquals("success", event.getStatus());
-        assertEquals("Oss", event.getEngine());
+        assertEquals("oss", event.getEngine());
         assertNull(event.getProblemSeverity());
         assertEquals(Integer.valueOf(6), event.getTotalCount());
         assertEquals("Critical=1, High=2, Medium=1, Low=0, Info=2", event.getStatusResult());
@@ -84,7 +84,7 @@ class TelemetryServiceTest {
 
     @Test
     void scanWithoutFindingsIsStillReported() {
-        TelemetryEvent event = TelemetryService.buildScanEvent("Secrets", Collections.emptyList());
+        TelemetryEvent event = TelemetryService.buildScanEvent("secrets", Collections.emptyList());
 
         assertEquals("success", event.getStatus());
         assertNull(event.getProblemSeverity());
@@ -94,24 +94,24 @@ class TelemetryServiceTest {
 
     @Test
     void scanFailure() {
-        TelemetryEvent event = TelemetryService.buildScanFailureEvent("IaC", "boom");
+        TelemetryEvent event = TelemetryService.buildScanFailureEvent("iac", "boom");
 
         assertEquals("scan", event.getEventType());
         assertEquals("failure", event.getStatus());
-        assertEquals("IaC", event.getEngine());
+        assertEquals("iac", event.getEngine());
         assertEquals("Scan failed. Reason: boom, Error Code: N/A", event.getStatusResult());
     }
 
     @Test
     void remediationEventHasModeAndVulnerabilityId() {
-        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "Oss",
+        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "oss",
                 "CVE-2024-1", "success", "");
 
         assertCommonFields(event);
         assertEquals("Click", event.getEventType());
         assertEquals("fixWithAIChat", event.getSubType());
         assertEquals("Copilot", event.getAiProvider());
-        assertEquals("Oss", event.getEngine());
+        assertEquals("oss", event.getEngine());
         assertNull(event.getProblemSeverity());
         assertEquals(Integer.valueOf(1), event.getTotalCount());
         assertEquals("DevAssist", event.getEventAttributes().get("remediationMode"));
@@ -121,9 +121,9 @@ class TelemetryServiceTest {
 
     @Test
     void clickEventAndScanEventCarryRepoUrl() {
-        assertEquals("https://github.com/org/repo", TelemetryService.buildClickEvent("click", "fixWithAIChat", "Oss",
+        assertEquals("https://github.com/org/repo", TelemetryService.buildClickEvent("click", "fixWithAIChat", "oss",
                 "x@1", "success", "", "https://github.com/org/repo").getRepoUrl());
-        assertEquals("https://github.com/org/repo", TelemetryService.buildScanEvent("Oss", Collections.emptyList(),
+        assertEquals("https://github.com/org/repo", TelemetryService.buildScanEvent("oss", Collections.emptyList(),
                 "https://github.com/org/repo").getRepoUrl());
     }
 
@@ -143,7 +143,7 @@ class TelemetryServiceTest {
 
     @Test
     void remediationEventOmitsBlankVulnerabilityId() {
-        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "Secrets", "  ",
+        TelemetryEvent event = TelemetryService.buildClickEvent("Click", "fixWithAIChat", "secrets", "  ",
                 "failure", "Remediation failed. Reason: x, Error Code: N/A");
 
         assertFalse(event.getEventAttributes().containsKey("vulnerabilityId"));
@@ -152,7 +152,7 @@ class TelemetryServiceTest {
 
     @Test
     void otherClickEventsHaveNoRemediationAttributes() {
-        TelemetryEvent event = TelemetryService.buildClickEvent("click", "viewDetails", "Oss", "CVE-1",
+        TelemetryEvent event = TelemetryService.buildClickEvent("click", "viewDetails", "oss", "CVE-1",
                 "success", "");
 
         assertFalse(event.getEventAttributes().containsKey("remediationMode"));
@@ -162,7 +162,7 @@ class TelemetryServiceTest {
     @Test
     void viewDetailsIgnoreAndIgnoreAllCarryStatusResultAndVulnerabilityId() {
         for (String subType : new String[] { "viewDetails", "ignore", "ignoreAll" }) {
-            TelemetryEvent event = TelemetryService.buildClickEvent("click", subType, "Oss", "pkg@1.0",
+            TelemetryEvent event = TelemetryService.buildClickEvent("click", subType, "oss", "pkg@1.0",
                     "success", "");
 
             assertEquals(subType, event.getSubType());
@@ -185,9 +185,9 @@ class TelemetryServiceTest {
     @Test
     void clickEventsCountOneUnlessToldOtherwise() {
         assertEquals(Integer.valueOf(1),
-                TelemetryService.buildClickEvent("click", "ignore", "Oss", "p@1", "success", "").getTotalCount());
+                TelemetryService.buildClickEvent("click", "ignore", "oss", "p@1", "success", "").getTotalCount());
         assertEquals(Integer.valueOf(4), TelemetryService
-                .buildClickEvent("click", "ignoreAll", "Oss", "p@1", "success", "", null, 4).getTotalCount());
+                .buildClickEvent("click", "ignoreAll", "oss", "p@1", "success", "", null, 4).getTotalCount());
     }
 
     @Test

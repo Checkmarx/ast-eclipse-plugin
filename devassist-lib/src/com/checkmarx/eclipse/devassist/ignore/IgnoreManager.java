@@ -14,6 +14,7 @@ import com.checkmarx.eclipse.devassist.model.ScanIssue;
 import com.checkmarx.eclipse.devassist.model.Vulnerability;
 import com.checkmarx.eclipse.devassist.problems.ProblemHolderService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
+import com.checkmarx.eclipse.devassist.utils.EngineType;
 
 import static com.checkmarx.eclipse.devassist.utils.DevAssistConstants.QUICK_FIX;
 import static java.lang.String.format;
@@ -517,11 +518,11 @@ public final class IgnoreManager {
         if (issue == null) {
             return entry;
         }
-        // Convert model.ScanEngine to utils.ScanEngine
+        // Convert model.ScanEngine to utils.EngineType
         com.checkmarx.eclipse.devassist.model.ScanEngine modelEngine = issue.getScanEngine();
-        com.checkmarx.eclipse.devassist.utils.ScanEngine engine = null;
+        EngineType engine = null;
         if (modelEngine != null) {
-            engine = com.checkmarx.eclipse.devassist.utils.ScanEngine.valueOf(modelEngine.toString());
+            engine = EngineType.valueOf(modelEngine.toString());
             entry.type = engine;
         }
 
@@ -531,8 +532,8 @@ public final class IgnoreManager {
         // group and across every line flagged by the same rule - keying/describing the ignore
         // entry off them would ignore the whole group/rule instead of just the clicked
         // occurrence. Resolve the specific Vulnerability the user clicked instead.
-        Vulnerability vulnerability = (engine == com.checkmarx.eclipse.devassist.utils.ScanEngine.ASCA
-                || engine == com.checkmarx.eclipse.devassist.utils.ScanEngine.IAC)
+        Vulnerability vulnerability = (engine == EngineType.ASCA
+                || engine == EngineType.IAC)
                 ? resolveVulnerability(issue, clickId) : null;
 
         String problematicLine = "";
@@ -550,7 +551,7 @@ public final class IgnoreManager {
             entry.description = issue.getDescription();
             entry.ruleId = issue.getRuleId();
             entry.similarityId = issue.getSimilarityId();
-            if (engine == com.checkmarx.eclipse.devassist.utils.ScanEngine.CONTAINERS) {
+            if (engine == EngineType.CONTAINERS) {
                 entry.packageName = issue.getTitle() + ":" + issue.getImageTag();
                 entry.imageName = issue.getTitle();
                 entry.imageTag = issue.getImageTag();
@@ -609,8 +610,8 @@ public final class IgnoreManager {
     public String createJsonKeyForIgnoreEntry(ScanIssue issue, String clickId) {
         if (issue == null || issue.getScanEngine() == null) return "";
         String relativePath = ignoreFileManager.normalizePath(issue.getFilePath());
-        com.checkmarx.eclipse.devassist.utils.ScanEngine engine =
-                com.checkmarx.eclipse.devassist.utils.ScanEngine.valueOf(issue.getScanEngine().toString());
+        EngineType engine =
+                EngineType.valueOf(issue.getScanEngine().toString());
         switch (engine) {
             case OSS:
                 return formatJsonKeyForIgnoreEntry(engine, issue.getPackageManager(), issue.getTitle(), issue.getPackageVersion());
@@ -655,7 +656,7 @@ public final class IgnoreManager {
         String issueProblematicLine = vulnerability.getProblematicLine();
         String vulnTitle = vulnerability.getTitle();
         for (IgnoreEntry entry : ignoreEntries) {
-            if (entry.getType() != com.checkmarx.eclipse.devassist.utils.ScanEngine.ASCA) {
+            if (entry.getType() != EngineType.ASCA) {
                 continue;
             }
             // Match by rule name: the ignore entry's packageName must match the vulnerability's title (rule name)
@@ -686,7 +687,7 @@ public final class IgnoreManager {
      * @return {@code true} if there are any ignored entries for the specified scan engine,
      * {@code false} otherwise
      */
-    public boolean hasIgnoredEntries(com.checkmarx.eclipse.devassist.utils.ScanEngine scanEngine) {
+    public boolean hasIgnoredEntries(EngineType scanEngine) {
         return ignoreFileManager.getIgnoreData().values().stream()
                 .anyMatch(entry -> entry.getType() == scanEngine);
     }
@@ -695,7 +696,7 @@ public final class IgnoreManager {
      * Whether any ignored entry of the given engine has a severity that the threshold filters out of scan results.
      * Only then does a threshold-filtered scan hide a finding that ignore upkeep needs to see.
      */
-    public boolean hasIgnoredEntriesBelowThreshold(com.checkmarx.eclipse.devassist.utils.ScanEngine scanEngine,
+    public boolean hasIgnoredEntriesBelowThreshold(EngineType scanEngine,
             com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold) {
         return ignoreFileManager.getIgnoreData().values().stream()
                 .anyMatch(entry -> entry.getType() == scanEngine && !threshold.includes(entry.getSeverity()));
@@ -759,8 +760,8 @@ public final class IgnoreManager {
             CxLogger.info(String.format("RTS-Ignore: Scan engine type is null for file: %s", filePath));
             return;
         }
-        com.checkmarx.eclipse.devassist.utils.ScanEngine scanEngineType =
-                com.checkmarx.eclipse.devassist.utils.ScanEngine.valueOf(modelScanEngine.toString());
+        EngineType scanEngineType =
+                EngineType.valueOf(modelScanEngine.toString());
 
         boolean hasChanges = false;
         List<String> keysToRemove = new ArrayList<>();
@@ -878,7 +879,7 @@ public final class IgnoreManager {
         List<String> keysToRemove = new ArrayList<>();
         for (Map.Entry<String, IgnoreEntry> mapEntry : ignoreFileManager.getIgnoreData().entrySet()) {
             IgnoreEntry ignoreEntry = mapEntry.getValue();
-            if (ignoreEntry.getType() != com.checkmarx.eclipse.devassist.utils.ScanEngine.ASCA) {
+            if (ignoreEntry.getType() != EngineType.ASCA) {
                 continue; // Only process ASCA entries
             }
             List<IgnoreEntry.FileReference> fileRefs = ignoreEntry.getFiles();
@@ -946,7 +947,7 @@ public final class IgnoreManager {
         boolean removed = false;
         for (Map.Entry<String, IgnoreEntry> mapEntry : ignoreFileManager.getIgnoreData().entrySet()) {
             IgnoreEntry ignoreEntry = mapEntry.getValue();
-            if (ignoreEntry.getType() != com.checkmarx.eclipse.devassist.utils.ScanEngine.ASCA) {
+            if (ignoreEntry.getType() != EngineType.ASCA) {
                 continue;
             }
             List<IgnoreEntry.FileReference> fileRefs = ignoreEntry.getFiles();
@@ -965,9 +966,9 @@ public final class IgnoreManager {
         }
     }
 
-    private String formatJsonKeyForIgnoreEntry(com.checkmarx.eclipse.devassist.utils.ScanEngine scanEngine,
+    private String formatJsonKeyForIgnoreEntry(EngineType scanEngine,
                                                 String title, String secondary, String path) {
-        if (scanEngine == com.checkmarx.eclipse.devassist.utils.ScanEngine.CONTAINERS) {
+        if (scanEngine == EngineType.CONTAINERS) {
             return format("%s:%s:%s", scanEngine, title, secondary);
         } else {
             return format("%s:%s:%s:%s", scanEngine, title, secondary, path);

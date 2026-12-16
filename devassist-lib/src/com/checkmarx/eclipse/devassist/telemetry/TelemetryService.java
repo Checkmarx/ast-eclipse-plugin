@@ -20,6 +20,7 @@ import com.checkmarx.eclipse.common.utils.PluginConstants;
 import com.checkmarx.eclipse.common.wrapper.CxWrapperFactory;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
 import com.checkmarx.eclipse.devassist.model.ScanIssue;
+import com.checkmarx.eclipse.devassist.utils.EngineType;
 
 import static java.lang.String.format;
 
@@ -88,12 +89,6 @@ public final class TelemetryService {
     private static final String SUB_TYPE_IGNORE = "ignore";
     private static final String SUB_TYPE_IGNORE_ALL = "ignoreAll";
 
-    // Engine Names
-    private static final String ENGINE_OSS = "Oss";
-    private static final String ENGINE_SECRETS = "Secrets";
-    private static final String ENGINE_IAC = "IaC";
-    private static final String ENGINE_ASCA = "Asca";
-    private static final String ENGINE_CONTAINERS = "Containers";
 
     private static final String[] SEVERITY_LABELS = { "Critical", "High", "Medium", "Low", "Info" };
 
@@ -358,7 +353,7 @@ public final class TelemetryService {
      * {@code statusResult}, total in {@code totalCount}. No separate severity is sent.
      * A scan without findings is reported too.
      *
-     * @param engine     telemetry engine name (Oss, Secrets, IaC, Asca, Containers)
+     * @param engine     telemetry engine name (oss, secrets, iac, asca, containers)
      * @param severities raw severity of every finding of this engine
      */
     public static TelemetryEvent buildScanEvent(String engine, List<String> severities) {
@@ -676,22 +671,12 @@ public final class TelemetryService {
      */
     public static String mapScanEngineToTelemetryEngine(ScanEngine scanEngine) {
         if (Objects.isNull(scanEngine)) {
-            return ENGINE_OSS; // default fallback
+            return EngineType.OSS.toTelemetryName(); // default fallback
         }
-
-        switch (scanEngine) {
-            case OSS:
-                return ENGINE_OSS;
-            case SECRETS:
-                return ENGINE_SECRETS;
-            case IAC:
-                return ENGINE_IAC;
-            case ASCA:
-                return ENGINE_ASCA;
-            case CONTAINERS:
-                return ENGINE_CONTAINERS;
-            default:
-                return ENGINE_OSS; // default fallback
+        try {
+            return EngineType.valueOf(scanEngine.name()).toTelemetryName();
+        } catch (IllegalArgumentException e) {
+            return EngineType.OSS.toTelemetryName(); // default fallback
         }
     }
 

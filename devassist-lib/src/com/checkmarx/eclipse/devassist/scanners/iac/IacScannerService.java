@@ -30,6 +30,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.utils.EngineType;
 import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
@@ -204,7 +205,7 @@ public class IacScannerService extends BaseScannerService<IacRealtimeResults> {
             String containerTool) {
         try {
             IgnoreManager ignoreManager = IgnoreManager.getInstance(proj);
-            if (!ignoreManager.hasIgnoredEntries(com.checkmarx.eclipse.devassist.utils.ScanEngine.IAC)) {
+            if (!ignoreManager.hasIgnoredEntries(EngineType.IAC)) {
                 return;
             }
             CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored IaC issues");

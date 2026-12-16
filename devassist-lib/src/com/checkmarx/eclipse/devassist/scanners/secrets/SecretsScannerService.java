@@ -29,6 +29,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.utils.EngineType;
 import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.DevAssistUtils;
@@ -185,7 +186,7 @@ public class SecretsScannerService extends BaseScannerService<SecretsRealtimeRes
     private void updateIgnoredFileDataOnLatestResult(String tempFilePath, IProject proj, String filePath) {
         try {
             IgnoreManager ignoreManager = IgnoreManager.getInstance(proj);
-            if (!ignoreManager.hasIgnoredEntries(com.checkmarx.eclipse.devassist.utils.ScanEngine.SECRETS)) {
+            if (!ignoreManager.hasIgnoredEntries(EngineType.SECRETS)) {
                 return;
             }
             CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored secrets");

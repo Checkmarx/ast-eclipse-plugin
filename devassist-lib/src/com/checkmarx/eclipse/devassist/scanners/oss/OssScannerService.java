@@ -30,6 +30,7 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.utils.EngineType;
 import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
 import com.checkmarx.eclipse.devassist.utils.PackageManager;
@@ -159,7 +160,7 @@ public class OssScannerService extends BaseScannerService<OssRealtimeResults> {
 	private void updateIgnoredFileDataOnLatestResult(String tempFilePath, String filePath) {
 		try {
 			IgnoreManager ignoreManager = IgnoreManager.getInstance(project);
-			if (!ignoreManager.hasIgnoredEntries(com.checkmarx.eclipse.devassist.utils.ScanEngine.OSS)) {
+			if (!ignoreManager.hasIgnoredEntries(EngineType.OSS)) {
 				return;
 			}
 			CxLogger.info(LOG_TAG + " Performing full scan to update line numbers for ignored packages");

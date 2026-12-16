@@ -19,7 +19,8 @@ import com.checkmarx.eclipse.devassist.common.ScanResult;
 import com.checkmarx.eclipse.devassist.common.ScannerConfig;
 import com.checkmarx.eclipse.devassist.ignore.IgnoreManager;
 import com.checkmarx.eclipse.devassist.utils.DevAssistConstants;
-import com.checkmarx.eclipse.devassist.utils.ScanEngine;
+import com.checkmarx.eclipse.devassist.model.ScanEngine;
+import com.checkmarx.eclipse.devassist.utils.EngineType;
 import com.checkmarx.eclipse.devassist.telemetry.TelemetryService;
 
 /**
@@ -47,7 +48,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 	 */
 	public static ScannerConfig createConfig() {
 		return ScannerConfig.builder()
-				.engineName(ScanEngine.ASCA.name())
+				.engineName(EngineType.ASCA.name())
 				.configSection(DevAssistConstants.ASCA_REALTIME_SCANNER)
 				.activateKey(DevAssistConstants.ACTIVATE_ASCA_REALTIME_SCANNER)
 				.enabledMessage(DevAssistConstants.ASCA_REALTIME_SCANNER_START)
@@ -122,7 +123,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			return new AscaScanResultAdaptor(ascaScanResult, filePath, proj);
 		} catch (Exception e) {
 			CxLogger.error(LOG_TAG + " Scan failed: " + e.getMessage(), e);
-			TelemetryService.logScanFailureEvent(com.checkmarx.eclipse.devassist.model.ScanEngine.ASCA, e, filePath);
+			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e, filePath);
 			return null;
 		}
 	}
@@ -141,7 +142,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			IProject proj) {
 		try {
 			IgnoreManager ignoreManager = IgnoreManager.getInstance(proj);
-			if (!ignoreManager.hasIgnoredEntries(ScanEngine.ASCA)) {
+			if (!ignoreManager.hasIgnoredEntries(EngineType.ASCA)) {
 				return;
 			}
 			if (rawResults != null && rawResults.getScanDetails() != null && !rawResults.getScanDetails().isEmpty()) {
@@ -250,7 +251,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			com.checkmarx.eclipse.common.preferences.SeverityThreshold threshold =
 					com.checkmarx.eclipse.common.preferences.Preferences.getSeverityThreshold();
 			if (filteredResult == null
-					|| !IgnoreManager.getInstance(project).hasIgnoredEntriesBelowThreshold(ScanEngine.ASCA, threshold)) {
+					|| !IgnoreManager.getInstance(project).hasIgnoredEntriesBelowThreshold(EngineType.ASCA, threshold)) {
 				return; // no ignored entry can be hidden by the threshold: the scan result is complete
 			}
 			ignoreUpkeep.required = true;
@@ -276,7 +277,7 @@ public class AscaScannerService extends BaseScannerService<ScanResult> {
 			return scanAscaFile(filePath, true, "Eclipse", ignoreFilePath, true);
 		} catch (Exception e) {
 			CxLogger.error(LOG_TAG + " ASCA scan error: " + e.getMessage(), e);
-			TelemetryService.logScanFailureEvent(com.checkmarx.eclipse.devassist.model.ScanEngine.ASCA, e, filePath);
+			TelemetryService.logScanFailureEvent(ScanEngine.ASCA, e, filePath);
 			return null;
 		}
 	}
