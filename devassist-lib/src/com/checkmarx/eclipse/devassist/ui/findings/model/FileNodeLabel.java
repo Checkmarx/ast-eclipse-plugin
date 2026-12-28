@@ -6,6 +6,7 @@ import org.eclipse.swt.graphics.Image;
 import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.Objects;
 
 /**
  * Represents a file node in the findings tree.
@@ -77,6 +78,26 @@ public class FileNodeLabel {
 
     public Image getIcon() {
         return icon;
+    }
+
+    /**
+     * Identity is the file path so JFace can match an existing tree item with a
+     * re-created node on refresh() and update it in place instead of rebuilding.
+     */
+    @Override
+    public boolean equals(Object obj) {
+        if (this == obj) {
+            return true;
+        }
+        if (obj == null || getClass() != obj.getClass()) {
+            return false;
+        }
+        return Objects.equals(filePath, ((FileNodeLabel) obj).filePath);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hashCode(filePath);
     }
 
     @Override
