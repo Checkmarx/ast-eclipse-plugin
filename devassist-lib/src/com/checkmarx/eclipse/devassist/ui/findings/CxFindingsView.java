@@ -61,12 +61,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.TreeItem;
 
 /**
  * Custom Findings View for displaying Checkmarx scan results.
@@ -89,6 +91,8 @@ public class CxFindingsView extends ViewPart {
 	// ever tracked in currentIssues on every single refresh - see
 	// applyDecorationsToOpenEditors() for details.
 	private Set<String> lastDecoratedFiles = new HashSet<>();
+	// Persistent tree input; mutated and refresh()ed so the tree updates incrementally.
+	private final Map<String, List<ScanIssue>> treeInput = new LinkedHashMap<>();
 	private IgnoreFileManager ignoreFileManager;
 	private IProject currentProject;
 	Shell shell = PlatformUI.getWorkbench().getActiveWorkbenchWindow().getShell();
@@ -1167,36 +1171,33 @@ public class CxFindingsView extends ViewPart {
 		// ✅ Verify treeViewer control before manipulating UI
 		if (treeViewer != null && treeViewer.getControl() != null && !treeViewer.getControl().isDisposed()) {
 
-			// Save current expansion state to avoid full tree rebuild
-			Object[] expandedElements = treeViewer.getExpandedElements();
+			Set<String> previousFiles = new HashSet<>(treeInput.keySet());
+			treeInput.clear();
+			treeInput.putAll(filteredIssues);
 
-			// Use setInput() for initial population, refresh() for subsequent updates
-			Object currentInput = treeViewer.getInput();
-			if (currentInput == null) {
+			if (treeViewer.getInput() == null) {
 				// First time: full tree setup with initial data
-				treeViewer.setInput(filteredIssues);
+				treeViewer.setInput(treeInput);
 				treeViewer.expandAll();
 			} else {
-				// Subsequent updates: use targeted refresh instead of full rebuild
-				// This avoids rebuilding the entire tree on every single-file scan
-				treeViewer.setInput(filteredIssues);
+				// Subsequent updates: refresh() the same input. FileNodeLabel / ScanDetailWithPath
+				// have value-based equals(), so JFace only adds/removes/updates the changed rows
+				// and existing files do not flicker.
+				Control tree = treeViewer.getControl();
+				tree.setRedraw(false);
+				try {
+					treeViewer.refresh();
 
-				// Restore expansion state for files that still exist in filtered results
-				java.util.List<Object> validExpanded = new java.util.ArrayList<>();
-				for (Object element : expandedElements) {
-					if (element instanceof FileNodeLabel) {
-						FileNodeLabel fileNode = (FileNodeLabel) element;
-						if (filteredIssues.containsKey(fileNode.getFilePath())) {
-							validExpanded.add(element);
+					// Newly arrived files are shown expanded; existing files keep their state
+					for (TreeItem item : treeViewer.getTree().getItems()) {
+						Object data = item.getData();
+						if (data instanceof FileNodeLabel
+								&& !previousFiles.contains(((FileNodeLabel) data).getFilePath())) {
+							treeViewer.setExpandedState(data, true);
 						}
 					}
-				}
-
-				if (!validExpanded.isEmpty()) {
-					treeViewer.setExpandedElements(validExpanded.toArray());
-				} else {
-					// If no previous expansion state, expand all
-					treeViewer.expandAll();
+				} finally {
+					tree.setRedraw(true);
 				}
 			}
 		}
